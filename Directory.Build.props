@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <Version>0.0.0</Version>
+    <Authors>WatchTower15</Authors>
+    <Company>WatchTower15 Incorporated</Company>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/watchtower15/watchtower15-dotnet</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/watchtower15/watchtower15-dotnet.git</RepositoryUrl>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>
