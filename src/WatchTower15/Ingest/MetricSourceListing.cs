@@ -27,6 +27,9 @@ public sealed class MetricSourceListing
     /// <summary>The answer's <c>data</c>, as received; null for a listing built by hand.</summary>
     public JsonElement? RawJson { get; private set; }
 
+    /// <summary>The answer the listing was read from (its <c>Date</c> gives <c>CheckAsync</c> the clock's skew); null for one a test built.</summary>
+    internal ResponseInfo? Info { get; set; }
+
     /// <summary>The listing in an answer's <c>data</c> (PHP's <c>fromData</c>): an item that is not an object skipped, a text field read as its text.</summary>
     internal static MetricSourceListing Read(JsonElement data)
     {

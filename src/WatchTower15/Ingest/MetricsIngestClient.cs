@@ -89,7 +89,9 @@ public class MetricsIngestClient
     {
         var request = new PipelineRequest(ListOperation, ApiKind.Ingest, HttpMethod.Get, _core.IngestUrl + Path, CredentialKind.MetricsToken, RetryPolicy.Read);
         var info = await _pipeline.SendAsync(request, requestOptions, cancellationToken).ConfigureAwait(false);
-        return MetricSourceListing.Read(ChunkPusher.Data(ListOperation, info));
+        var listing = MetricSourceListing.Read(ChunkPusher.Data(ListOperation, info));
+        listing.Info = info;
+        return listing;
     }
 
     /// <summary>A point's wire form, after PHP's checks (<c>MetricsPublisher.php:62-74</c>), each refusal naming its index.</summary>

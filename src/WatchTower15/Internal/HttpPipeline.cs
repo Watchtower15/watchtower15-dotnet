@@ -236,6 +236,13 @@ internal sealed class HttpPipeline
 #endif
     }
 
+    /// <summary>
+    /// One unauthenticated GET with the client's timeout, its answer whatever its status (the reachability check, D23); a connection failure is
+    /// <see cref="ApiConnectionException"/>.
+    /// </summary>
+    internal Task<HttpAnswer> ProbeAsync(string operation, string url, CancellationToken cancellationToken)
+        => AttemptAsync(new PipelineRequest(operation, ApiKind.V1, HttpMethod.Get, url, null, RetryPolicy.Read), null, _core.Timeout, cancellationToken);
+
     /// <summary>One attempt: a fresh message (a sent one cannot be sent again) holding the same bytes and key.</summary>
     private async Task<HttpAnswer> AttemptAsync(PipelineRequest request, string? bearer, TimeSpan timeout, CancellationToken cancellationToken)
     {
