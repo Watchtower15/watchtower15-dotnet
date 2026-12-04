@@ -2,6 +2,8 @@
   <!-- D27, P3: published with PublishTrimmed and warnings as errors, then run offline (row 8.4). Empty until then, but building. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <!-- The recipe's recipe:trim cell publishes it trimmed for the image's runtime and runs it offline; a trim or AOT warning is an error. -->
+    <PublishTrimmed>true</PublishTrimmed>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/WatchTower15/WatchTower15.csproj" />
