@@ -11,6 +11,8 @@ internal static class HouseData
 
     private static readonly Lazy<IngestCaps> LazyCaps = new(ReadCaps);
 
+    private static readonly Lazy<AggregatorDefaults> LazyAggregator = new(ReadAggregator);
+
     /// <summary>The client's defaults and bounds (SDK 02 D2).</summary>
     internal static ClientDefaults Client => LazyClient.Value;
 
@@ -19,6 +21,25 @@ internal static class HouseData
 
     /// <summary>The ingest caps: chunk items and bytes, the text cut, the backfill age (SDK 02 D15, D17, D18).</summary>
     internal static IngestCaps Caps => LazyCaps.Value;
+
+    /// <summary>The aggregator's defaults, bounds, close grace and run deadline (SDK 03 D2, D3, D10).</summary>
+    internal static AggregatorDefaults Aggregator => LazyAggregator.Value;
+
+    private static AggregatorDefaults ReadAggregator()
+    {
+        using var document = JsonDocument.Parse(House.HouseJson);
+        var aggregator = document.RootElement.GetProperty("aggregator");
+        return new AggregatorDefaults(
+            TimeSpan.FromSeconds(aggregator.GetProperty("close_grace_s").GetDouble()),
+            TimeSpan.FromSeconds(aggregator.GetProperty("deadline_s").GetDouble()),
+            aggregator.GetProperty("max_buckets").GetInt32(),
+            aggregator.GetProperty("max_buckets_clamp")[0].GetInt32(),
+            aggregator.GetProperty("max_buckets_clamp")[1].GetInt32(),
+            aggregator.GetProperty("max_requests").GetInt32(),
+            aggregator.GetProperty("max_requests_clamp")[0].GetInt32(),
+            aggregator.GetProperty("max_requests_clamp")[1].GetInt32(),
+            TimeSpan.FromSeconds(aggregator.GetProperty("timeout_s").GetDouble()));
+    }
 
     private static IngestCaps ReadCaps()
     {
@@ -125,5 +146,41 @@ internal static class HouseData
         internal int MessageBytes { get; }
 
         internal TimeSpan BackfillAge { get; }
+    }
+
+    /// <summary>The aggregator's defaults and bounds: a minute closes <see cref="CloseGrace"/> after its end, a run starts no request after <see cref="Deadline"/>.</summary>
+    internal sealed class AggregatorDefaults
+    {
+        internal AggregatorDefaults(TimeSpan closeGrace, TimeSpan deadline, int maxBuckets, int maxBucketsMin, int maxBucketsMax, int maxRequests, int maxRequestsMin,
+            int maxRequestsMax, TimeSpan timeout)
+        {
+            CloseGrace = closeGrace;
+            Deadline = deadline;
+            MaxBuckets = maxBuckets;
+            MaxBucketsMin = maxBucketsMin;
+            MaxBucketsMax = maxBucketsMax;
+            MaxRequests = maxRequests;
+            MaxRequestsMin = maxRequestsMin;
+            MaxRequestsMax = maxRequestsMax;
+            Timeout = timeout;
+        }
+
+        internal TimeSpan CloseGrace { get; }
+
+        internal TimeSpan Deadline { get; }
+
+        internal int MaxBuckets { get; }
+
+        internal int MaxBucketsMin { get; }
+
+        internal int MaxBucketsMax { get; }
+
+        internal int MaxRequests { get; }
+
+        internal int MaxRequestsMin { get; }
+
+        internal int MaxRequestsMax { get; }
+
+        internal TimeSpan Timeout { get; }
     }
 }
