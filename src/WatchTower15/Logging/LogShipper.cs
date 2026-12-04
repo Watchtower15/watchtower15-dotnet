@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using WatchTower15.Ingest;
@@ -8,7 +9,7 @@ using WatchTower15.Internal;
 namespace WatchTower15.Logging;
 
 /// <summary>
-/// Everything after the mapping of a log record to a <see cref="LogLine"/>, shared by the SDK's <c>ILoggerProvider</c> and the Serilog sink
+/// Everything after the mapping of a log record to a <see cref="LogLine"/>, shared by <see cref="WatchTower15LoggerProvider"/> and the Serilog sink
 /// (D19, D21; PHP's <c>LogShipper</c>): the client, the token's hash, the process-wide breaker, the bounds of a push, the counts by reason, the stop or
 /// hold a failure opens and the one report. It never throws. For WatchTower15's own packages; an application uses the provider or the sink.
 /// </summary>
@@ -116,6 +117,23 @@ public sealed class LogShipper
         }
 
         return new LogFlushReport(Math.Max(0, total - run.LineCounts), new Dictionary<string, int>(counts, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// Writes one log value by D19's rule, with no reflection: a string as a string, numbers as numbers (a non-finite one as its text), a boolean, null,
+    /// a <see cref="DateTimeOffset"/> or <see cref="DateTime"/> as ISO 8601, bytes as base64, a <see cref="JsonElement"/> as itself, anything else as its
+    /// invariant text. For WatchTower15's own packages (the Serilog sink's scalars).
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="value">The value.</param>
+    public static void WriteJsonValue(Utf8JsonWriter writer, object? value)
+    {
+        if (writer is null)
+        {
+            throw new ArgumentNullException(nameof(writer));
+        }
+
+        LogValues.Write(writer, value);
     }
 
     private static Func<WatchTower15Client> Known(WatchTower15Client client)
