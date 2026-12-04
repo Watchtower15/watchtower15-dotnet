@@ -11,6 +11,8 @@
     <PackageIcon>icon.png</PackageIcon>
     <PackageTags>watchtower15;monitoring;metrics;logs;sdk</PackageTags>
     <EnablePackageValidation>true</EnablePackageValidation>
+    <!-- CA1510-CA1513 ask for throw helpers (ArgumentNullException.ThrowIfNull, …) that netstandard2.0 lacks: one form serves both assets. -->
+    <NoWarn>$(NoWarn);CA1510;CA1511;CA1512;CA1513</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
