@@ -8,10 +8,11 @@
     <Compile Include="../WatchTower15.Tests/Support/Keys.cs" Link="Support/Keys.cs" />
   </ItemGroup>
   <ItemGroup>
+    <!-- F2, F5: a WebApplication. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <ProjectReference Include="../../src/WatchTower15.Extensions.Hosting/WatchTower15.Extensions.Hosting.csproj" />
   </ItemGroup>

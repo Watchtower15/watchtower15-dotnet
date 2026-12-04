@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using WatchTower15;
 using WatchTower15.Extensions.Hosting;
@@ -7,12 +8,13 @@ using WatchTower15.Metrics;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
-/// <summary><c>services.AddWatchTower15(…)</c>: the client and the aggregator as singletons, from configuration (D20).</summary>
+/// <summary><c>services.AddWatchTower15(…)</c>: the client and the aggregator as singletons, from configuration, and a final flush at the host's stop (D20).</summary>
 public static class WatchTower15ServiceCollectionExtensions
 {
     /// <summary>
     /// Registers <see cref="WatchTower15Client"/> and <see cref="WatchTower15Aggregator"/> as singletons, bound from a configuration section (a credential
-    /// or URL it leaves empty falls back to its <c>WT15_*</c> variable).
+    /// or URL it leaves empty falls back to its <c>WT15_*</c> variable), and <see cref="WatchTower15ShutdownService"/>, which builds them at the host's
+    /// start and closes the aggregator and the log provider at its stop.
     /// </summary>
     /// <param name="services">The host's services.</param>
     /// <param name="section">The section, usually <c>builder.Configuration.GetSection("WatchTower15")</c>.</param>
@@ -36,7 +38,7 @@ public static class WatchTower15ServiceCollectionExtensions
 
     /// <summary>
     /// Registers <see cref="WatchTower15Client"/> and <see cref="WatchTower15Aggregator"/> as singletons from the <c>WT15_*</c> variables and
-    /// <paramref name="configure"/>.
+    /// <paramref name="configure"/>, and <see cref="WatchTower15ShutdownService"/>.
     /// </summary>
     /// <param name="services">The host's services.</param>
     /// <param name="configure">Sets the options; it wins over the variables.</param>
@@ -69,6 +71,7 @@ public static class WatchTower15ServiceCollectionExtensions
         services.TryAddSingleton<HostSetup>();
         services.TryAddSingleton(sp => sp.GetRequiredService<HostSetup>().Client);
         services.TryAddSingleton(sp => sp.GetRequiredService<HostSetup>().Aggregator);
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, WatchTower15ShutdownService>());
         return services;
     }
 }

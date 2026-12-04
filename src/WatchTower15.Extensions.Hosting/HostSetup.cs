@@ -1,4 +1,6 @@
+using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -167,7 +169,43 @@ internal sealed class HostSetup
             ProblemLog(logger, problem, null);
         }
 
-        return new WatchTower15Client(client);
+        var built = new WatchTower15Client(client);
+        var (name, version) = Framework(AppDomain.CurrentDomain.GetAssemblies());
+        built.UseFramework(name, version);
+        return built;
+    }
+
+    /// <summary>
+    /// The framework token (D20): <c>aspnetcore/&lt;v&gt;</c> when <c>Microsoft.AspNetCore.Hosting</c> is among the loaded assemblies, else
+    /// <c>generic-host/&lt;v&gt;</c> of <c>Microsoft.Extensions.Hosting.Abstractions</c>; each version its informational version up to a <c>+</c>.
+    /// </summary>
+    internal static (string Name, string Version) Framework(IEnumerable<Assembly> loaded)
+    {
+        foreach (var assembly in loaded)
+        {
+            if (assembly.GetName().Name == "Microsoft.AspNetCore.Hosting")
+            {
+                return ("aspnetcore", VersionOf(assembly));
+            }
+        }
+
+        return ("generic-host", VersionOf(typeof(IHostedService).Assembly));
+    }
+
+    private static string VersionOf(Assembly assembly)
+    {
+        var informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (!string.IsNullOrEmpty(informational))
+        {
+            var plus = informational!.IndexOf('+');
+            var text = plus >= 0 ? informational.Substring(0, plus) : informational;
+            if (text.Length > 0 && text.All(c => char.IsLetterOrDigit(c) || c is '.' or '-'))
+            {
+                return text;
+            }
+        }
+
+        return assembly.GetName().Version?.ToString(3) ?? "0";
     }
 
     private static WatchTower15Aggregator BuildAggregator(WatchTower15Options options, WatchTower15Client client, ILogger logger)
