@@ -94,6 +94,39 @@ public class UserAgentTests
     }
 
     [Fact]
+    public async Task C9ThePublicCallsSendTheUserAgentAcceptAndTheApiKeyAsTheBearer()
+    {
+        var keys = (Api: Keys.ApiKey(), Metrics: Keys.Metrics(), Logs: Keys.Logs());
+        using var handler = new RecordingHandler((request, _) => request.Url.AbsolutePath.EndsWith("/me", StringComparison.Ordinal)
+            ? RecordingHandler.Json(200, "{\"data\":{}}")
+            : RecordingHandler.Json(200, "{\"data\":[],\"current_page\":1,\"per_page\":25,\"last_page\":1}"));
+        var client = new WatchTower15Client(new WatchTower15ClientOptions
+        {
+            ApiKey = keys.Api,
+            MetricsToken = keys.Metrics,
+            LogsToken = keys.Logs,
+            Transport = handler,
+            ApiUrl = new Uri("https://rest.example.test/v1"),
+        });
+        await client.MeAsync(cancellationToken: Ct);
+        await foreach (var unused in client.Servers.ListAsync(cancellationToken: Ct))
+        {
+        }
+
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.All(handler.Requests, sent =>
+        {
+            Assert.Equal(client.UserAgent, sent.Header("User-Agent"));
+            Assert.Equal("application/json", sent.Header("Accept"));
+            Assert.Equal("Bearer " + keys.Api, sent.Header("Authorization"));
+            Assert.DoesNotContain(keys.Metrics, string.Join("\n", sent.Headers.Values), StringComparison.Ordinal);
+            Assert.DoesNotContain(keys.Logs, string.Join("\n", sent.Headers.Values), StringComparison.Ordinal);
+        });
+        Assert.Equal("/v1/me", handler.Requests[0].Url.AbsolutePath);
+        Assert.Equal("/v1/servers", handler.Requests[1].Url.AbsolutePath);
+    }
+
+    [Fact]
     public async Task C9AMissingCredentialIsRefusedBeforeAnythingIsSent()
     {
         using var handler = new RecordingHandler((_, _) => RecordingHandler.Json(200, "{\"data\":{}}"));

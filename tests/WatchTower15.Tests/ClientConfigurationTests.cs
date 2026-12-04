@@ -29,6 +29,24 @@ public class ClientConfigurationTests
         }
     }
 
+    [Fact]
+    public async Task C1ThePublicCallsNameTheMissingApiKeyAndSendNothing()
+    {
+        using var handler = new RecordingHandler((_, _) => RecordingHandler.Json(200, "{\"data\":{}}"));
+        var client = new WatchTower15Client(new WatchTower15ClientOptions { Transport = handler });
+        var me = await Assert.ThrowsAsync<ClientConfigurationException>(() => client.MeAsync(cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Contains("`ApiKey`", me.Message, StringComparison.Ordinal);
+        Assert.Contains("WT15_API_KEY", me.Message, StringComparison.Ordinal);
+        var list = await Assert.ThrowsAsync<ClientConfigurationException>(async () =>
+        {
+            await foreach (var unused in client.Servers.ListAsync(cancellationToken: TestContext.Current.CancellationToken))
+            {
+            }
+        });
+        Assert.Contains("WT15_API_KEY", list.Message, StringComparison.Ordinal);
+        Assert.Empty(handler.Requests);
+    }
+
     public static TheoryData<string, string?> Urls() => new()
     {
         { "http://127.0.0.1:48009", "http://127.0.0.1:48009" },
