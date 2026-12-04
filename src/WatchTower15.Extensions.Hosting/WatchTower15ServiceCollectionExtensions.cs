@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using WatchTower15;
 using WatchTower15.Extensions.Hosting;
 using WatchTower15.Metrics;
+using WatchTower15.Testing;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -56,6 +57,33 @@ public static class WatchTower15ServiceCollectionExtensions
         }
 
         return Register(services, services.AddOptions<WatchTower15Options>(), configure);
+    }
+
+    /// <summary>
+    /// Swaps in the test fakes (D22), for <c>WebApplicationFactory.ConfigureTestServices</c> or any test host: <see cref="WatchTower15Client"/> becomes a
+    /// <see cref="FakeClient"/>'s, whose <see cref="FakeTransport"/> is registered too, and <see cref="WatchTower15Aggregator"/> a
+    /// <see cref="FakeAggregator"/>, registered as itself too. The log provider and the shutdown service then use them, so no request leaves the process.
+    /// </summary>
+    /// <param name="services">The host's services, after the application's own registrations.</param>
+    /// <returns>The services, to go on with.</returns>
+    public static IServiceCollection AddWatchTower15Fakes(this IServiceCollection services)
+    {
+        if (services is null)
+        {
+            throw new ArgumentNullException(nameof(services));
+        }
+
+        var (client, transport) = FakeClient.Create();
+        var aggregator = new FakeAggregator();
+        services.RemoveAll<WatchTower15Client>();
+        services.RemoveAll<WatchTower15Aggregator>();
+        services.RemoveAll<FakeTransport>();
+        services.RemoveAll<FakeAggregator>();
+        services.AddSingleton(client);
+        services.AddSingleton(transport);
+        services.AddSingleton(aggregator);
+        services.AddSingleton<WatchTower15Aggregator>(aggregator);
+        return services;
     }
 
     private static IServiceCollection Register(IServiceCollection services, OptionsBuilder<WatchTower15Options> builder, Action<WatchTower15Options>? configure)

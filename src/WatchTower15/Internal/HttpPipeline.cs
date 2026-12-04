@@ -253,6 +253,7 @@ internal sealed class HttpPipeline
     private HttpRequestMessage BuildMessage(PipelineRequest request, string? bearer)
     {
         var message = new HttpRequestMessage(request.Method, request.Url);
+        OperationTag.Set(message, request.Operation);
         message.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
         message.Headers.TryAddWithoutValidation("Accept", "application/json");
         if (bearer is not null)

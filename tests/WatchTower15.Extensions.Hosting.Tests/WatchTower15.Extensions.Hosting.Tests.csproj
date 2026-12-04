@@ -14,6 +14,8 @@
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <!-- F6: WebApplicationFactory with ConfigureTestServices. -->
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <ProjectReference Include="../../src/WatchTower15.Extensions.Hosting/WatchTower15.Extensions.Hosting.csproj" />
   </ItemGroup>
 </Project>
