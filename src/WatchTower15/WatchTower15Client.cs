@@ -29,6 +29,7 @@ public partial class WatchTower15Client
         }
 
         Core = new ClientCore(options);
+        Pipeline = new HttpPipeline(Core);
         Runner = new OperationRunner();
     }
 
@@ -37,6 +38,7 @@ public partial class WatchTower15Client
     {
         Runner = null!;
         Core = null!;
+        Pipeline = null!;
     }
 
     /// <summary>The hand-written half of the seam (D24): every generated method calls it.</summary>
