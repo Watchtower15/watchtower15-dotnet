@@ -19,6 +19,12 @@ internal sealed class OperationRunner
         _pipeline = pipeline;
     }
 
+    /// <summary>The client's resolved options: its clock among them (the scan waiter's).</summary>
+    internal ClientCore Core => _core;
+
+    /// <summary>The client's pipeline, which a page's fetch sends through.</summary>
+    internal HttpPipeline Pipeline => _pipeline;
+
     /// <summary>An operation answering an envelope's <c>data</c>.</summary>
     internal async Task<Response<T>> SendAsync<T>(OperationSpec operation, string[] pathValues, IOperationOptions? options, JsonTypeInfo<T> typeInfo,
         RequestOptions? requestOptions, CancellationToken cancellationToken)
@@ -40,12 +46,56 @@ internal sealed class OperationRunner
     /// <summary>A paged list: nothing is sent until it is enumerated.</summary>
     internal AsyncPageable<T> Page<T>(OperationSpec operation, string[] pathValues, IOperationOptions? options, JsonTypeInfo<T> itemTypeInfo,
         RequestOptions? requestOptions, CancellationToken cancellationToken)
-        where T : notnull => throw new NotImplementedException();
+        where T : notnull
+        => new ApiPageable<T>(new PagedCall<T>(this, operation, pathValues, options, itemTypeInfo, requestOptions, cancellationToken));
 
     /// <summary>A paged list whose envelope carries a typed <c>meta</c>.</summary>
     internal AsyncPageable<T, TMeta> Page<T, TMeta>(OperationSpec operation, string[] pathValues, IOperationOptions? options, JsonTypeInfo<T> itemTypeInfo,
         JsonTypeInfo<TMeta> metaTypeInfo, RequestOptions? requestOptions, CancellationToken cancellationToken)
-        where T : notnull => throw new NotImplementedException();
+        where T : notnull
+        => new ApiPageable<T, TMeta>(new PagedCall<T>(this, operation, pathValues, options, itemTypeInfo, requestOptions, cancellationToken), metaTypeInfo, operation.Id);
+
+    /// <summary>
+    /// PHP's pacing before a next page (D13): when the last answer left no request (<c>X-RateLimit-Remaining</c> 0) and its reset is ahead, wait for
+    /// it on the client's clock if it is within the call's <see cref="RequestOptions.MaxRetryWait"/> (60 seconds by default), else throw
+    /// <see cref="RateLimitException"/> (<c>rate_limited</c>, <see cref="ApiException.RetryAfter"/> the time to the reset) without sending.
+    /// </summary>
+    internal async Task PaceAsync(string operation, ResponseInfo previous, RequestOptions? requestOptions, CancellationToken cancellationToken)
+    {
+        var limit = previous.RateLimit;
+        if (limit is null || limit.Remaining is not 0 || limit.ResetAt is not { } reset)
+        {
+            return;
+        }
+
+        var wait = reset - _core.Time.GetUtcNow();
+        if (wait <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        var cap = requestOptions?.MaxRetryWait ?? HouseData.Retry.MaxRetryWait;
+        if (wait <= cap)
+        {
+            await _pipeline.DelayAsync(wait, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        var seconds = (long)Math.Ceiling(wait.TotalSeconds);
+        var detail = string.Format(CultureInfo.InvariantCulture,
+            "the rate limit is spent for another {0} seconds, longer than the {1} the call waits; the next page was not requested", seconds, (long)cap.TotalSeconds);
+        throw new RateLimitException(string.Format(CultureInfo.InvariantCulture, "WatchTower15 API: {0} (HTTP 429, rate_limited{1}).", detail,
+            previous.RequestId is null ? string.Empty : ", request " + previous.RequestId))
+        {
+            Status = 429,
+            ErrorCode = "rate_limited",
+            Detail = detail,
+            RequestId = previous.RequestId,
+            Headers = previous.Headers,
+            Operation = operation,
+            RetryAfter = TimeSpan.FromSeconds(seconds),
+        };
+    }
 
     /// <summary>A new <c>Idempotency-Key</c>: a random UUIDv4, made once per call and reused on every retry (D12).</summary>
     internal static string NewIdempotencyKey() => Guid.NewGuid().ToString("D");

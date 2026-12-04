@@ -227,7 +227,7 @@ internal sealed class HttpPipeline
     }
 
     /// <summary>A wait on the client's clock (D6), cancelled by the caller's token, whose cancellation surfaces unchanged.</summary>
-    private Task DelayAsync(TimeSpan wait, CancellationToken cancellationToken)
+    internal Task DelayAsync(TimeSpan wait, CancellationToken cancellationToken)
     {
 #if NET
         return Task.Delay(wait, _core.Time, cancellationToken);

@@ -8,6 +8,7 @@
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="NSubstitute" />
     <ProjectReference Include="../../src/WatchTower15/WatchTower15.csproj" />
   </ItemGroup>
 </Project>
