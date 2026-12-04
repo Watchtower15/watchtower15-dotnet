@@ -7,8 +7,24 @@ internal static class HouseData
 {
     private static readonly Lazy<ClientDefaults> LazyClient = new(ReadClient);
 
+    private static readonly Lazy<RetryDefaults> LazyRetry = new(ReadRetry);
+
     /// <summary>The client's defaults and bounds (SDK 02 D2).</summary>
     internal static ClientDefaults Client => LazyClient.Value;
+
+    /// <summary>The retry waits (SDK 02 D10).</summary>
+    internal static RetryDefaults Retry => LazyRetry.Value;
+
+    private static RetryDefaults ReadRetry()
+    {
+        using var document = JsonDocument.Parse(House.HouseJson);
+        var retry = document.RootElement.GetProperty("retry");
+        return new RetryDefaults(
+            TimeSpan.FromMilliseconds(retry.GetProperty("backoff_base_ms").GetDouble()),
+            TimeSpan.FromMilliseconds(retry.GetProperty("backoff_cap_ms").GetDouble()),
+            TimeSpan.FromSeconds(retry.GetProperty("ingest_429_wait_s").GetDouble()),
+            TimeSpan.FromSeconds(retry.GetProperty("max_retry_wait_s").GetDouble()));
+    }
 
     private static ClientDefaults ReadClient()
     {
@@ -44,5 +60,25 @@ internal static class HouseData
         internal int MaxRetriesMin { get; }
 
         internal int MaxRetriesMax { get; }
+    }
+
+    /// <summary>The backoff's base and cap, the ingest 429's wait with no <c>Retry-After</c>, and the longest wait a retry takes.</summary>
+    internal sealed class RetryDefaults
+    {
+        internal RetryDefaults(TimeSpan backoffBase, TimeSpan backoffCap, TimeSpan ingestThrottleWait, TimeSpan maxRetryWait)
+        {
+            BackoffBase = backoffBase;
+            BackoffCap = backoffCap;
+            IngestThrottleWait = ingestThrottleWait;
+            MaxRetryWait = maxRetryWait;
+        }
+
+        internal TimeSpan BackoffBase { get; }
+
+        internal TimeSpan BackoffCap { get; }
+
+        internal TimeSpan IngestThrottleWait { get; }
+
+        internal TimeSpan MaxRetryWait { get; }
     }
 }

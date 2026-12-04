@@ -8,9 +8,6 @@ namespace WatchTower15.Internal;
 /// </summary>
 internal sealed class CallSettings
 {
-    /// <summary>The longest wait a retry takes by default (SDK 02 D10).</summary>
-    internal static readonly TimeSpan DefaultMaxRetryWait = TimeSpan.FromSeconds(60);
-
     private CallSettings(TimeSpan timeout, int maxRetries, TimeSpan maxRetryWait, string? idempotencyKey)
     {
         Timeout = timeout;
@@ -51,7 +48,7 @@ internal sealed class CallSettings
             throw new ClientConfigurationException($"The request option `MaxRetries` must be between {house.MaxRetriesMin} and {house.MaxRetriesMax}.");
         }
 
-        var maxWait = options?.MaxRetryWait ?? DefaultMaxRetryWait;
+        var maxWait = options?.MaxRetryWait ?? HouseData.Retry.MaxRetryWait;
         if (maxWait < TimeSpan.Zero)
         {
             throw new ClientConfigurationException("The request option `MaxRetryWait` must not be negative.");

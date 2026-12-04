@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Net.Http.Headers;
+using Microsoft.Extensions.Logging;
 
 namespace WatchTower15.Internal;
 
@@ -57,13 +59,25 @@ internal sealed class PipelineRequest
 }
 
 /// <summary>
-/// The client's pipeline: the call's settings, the credential as the bearer, the SDK's headers, and the attempts through the transport. It is the
-/// only place that writes <c>Authorization</c>.
+/// The client's pipeline (D6, D11, D14): the call's settings, the credential as the bearer, the SDK's headers, the attempts through the transport,
+/// the retries by the operation's policy on the client's clock, the answer's facts, the deprecation notices and the error map. It is the only place
+/// that writes <c>Authorization</c>.
 /// </summary>
 internal sealed class HttpPipeline
 {
+    /// <summary>The category of the SDK's own logs about requests (under <c>WatchTower15</c>, which the SDK's log provider drops: D19).</summary>
+    internal const string LogCategory = "WatchTower15.Http";
+
+    private static readonly Action<ILogger, string, string, int, double, Exception?> RetryLog = LoggerMessage.Define<string, string, int, double>(
+        LogLevel.Information,
+        new EventId(1, "Retry"),
+        "WatchTower15 retry of {Operation} ({Reason}), attempt {Attempt}, waiting {WaitSeconds} s.");
+
+    private static readonly Random SharedRandom = new();
+
     private readonly ClientCore _core;
     private readonly HttpTransport _transport;
+    private readonly ILogger _logger;
     private readonly object _frameworkLock = new();
     private string? _framework;
     private string? _userAgent;
@@ -72,7 +86,12 @@ internal sealed class HttpPipeline
     {
         _core = core;
         _transport = new HttpTransport(core.Transport, core.ConnectTimeout);
+        _logger = core.LoggerFactory.CreateLogger(LogCategory);
+        RandomFraction = NextFraction;
     }
+
+    /// <summary>The jitter's random source, a fraction in [0, 1): replaced in tests.</summary>
+    internal Func<double> RandomFraction { get; set; }
 
     /// <summary>The <c>User-Agent</c> every request carries (D7).</summary>
     internal string UserAgent
@@ -103,9 +122,11 @@ internal sealed class HttpPipeline
     }
 
     /// <summary>
-    /// Sends a request: the call's settings checked, the credential resolved (a missing one refused before anything is sent), then the attempt.
+    /// Sends a request and answers its facts when it succeeded: the call's settings checked and the credential resolved before anything is sent;
+    /// then each attempt, retried by the request's policy (D11) with the same bytes and key, waits on the client's clock and the caller's token;
+    /// an answer that is not a success thrown as the error map's exception.
     /// </summary>
-    internal async Task<HttpAnswer> SendAsync(PipelineRequest request, RequestOptions? options, CancellationToken cancellationToken)
+    internal async Task<ResponseInfo> SendAsync(PipelineRequest request, RequestOptions? options, CancellationToken cancellationToken)
     {
         var settings = CallSettings.Resolve(_core, options, request.TakesCallerKey);
         if (settings.IdempotencyKey is not null)
@@ -114,7 +135,105 @@ internal sealed class HttpPipeline
         }
 
         var bearer = request.Credential is { } kind ? await _core.CredentialAsync(kind, cancellationToken).ConfigureAwait(false) : null;
-        return await AttemptAsync(request, bearer, settings.Timeout, cancellationToken).ConfigureAwait(false);
+        var attempt = 0;
+        while (true)
+        {
+            attempt++;
+            HttpAnswer answer;
+            try
+            {
+                answer = await AttemptAsync(request, bearer, settings.Timeout, cancellationToken).ConfigureAwait(false);
+            }
+            catch (ApiConnectionException e) when (attempt <= settings.MaxRetries && RetriesConnection(request.Policy, e))
+            {
+                var wait = Jitter(attempt);
+                RetryLog(_logger, request.Operation, "connection", attempt, wait.TotalSeconds, null);
+                await DelayAsync(wait, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            var info = ResponseReading.Info(answer, request.Operation);
+            DeprecationNotices.Check(request.Operation, answer, _logger);
+            if ((request.NoContentIsSuccess && answer.Status == 204 && answer.Body.Length == 0) || ErrorMapper.IsSuccess(request.Api, answer))
+            {
+                return info;
+            }
+
+            var now = _core.Time.GetUtcNow();
+            if (attempt <= settings.MaxRetries && RetriesStatus(request.Policy, answer))
+            {
+                var wait = ErrorMapper.RetryAfter(answer, now)
+                    ?? (answer.Status == 429 && request.Api == ApiKind.Ingest ? HouseData.Retry.IngestThrottleWait : Jitter(attempt));
+                if (wait <= settings.MaxRetryWait)
+                {
+                    RetryLog(_logger, request.Operation, "HTTP " + answer.Status.ToString(CultureInfo.InvariantCulture), attempt, wait.TotalSeconds, null);
+                    await DelayAsync(wait, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+            }
+
+            var failure = ErrorMapper.Map(request.Api, request.Operation, answer, now);
+            if (failure is ApiAuthenticationException && request.Credential == CredentialKind.MetricsToken)
+            {
+                _core.ForgetMetricsToken();
+            }
+
+            throw failure;
+        }
+    }
+
+    /// <summary>
+    /// Whether a failure to get an answer is retried: never an answer too large; under <see cref="RetryPolicy.Read"/> and
+    /// <see cref="RetryPolicy.IdempotentWrite"/> always; under <see cref="RetryPolicy.ConnectOnly"/> only when the request was never sent.
+    /// </summary>
+    internal static bool RetriesConnection(RetryPolicy policy, ApiConnectionException e)
+        => !e.IsResponseTooLarge && (policy != RetryPolicy.ConnectOnly || !e.WasSent);
+
+    /// <summary>
+    /// Whether an answer's status is retried, whatever its body: 408, a 429 other than the daily limit and the log stop, 502, 503 and 504; under
+    /// <see cref="RetryPolicy.IdempotentWrite"/> any 5xx; never under <see cref="RetryPolicy.ConnectOnly"/>.
+    /// </summary>
+    internal static bool RetriesStatus(RetryPolicy policy, HttpAnswer answer)
+    {
+        if (policy == RetryPolicy.ConnectOnly)
+        {
+            return false;
+        }
+
+        var status = answer.Status;
+        if (status == 429)
+        {
+            var code = ErrorMapper.CodeOf(answer);
+            return code is not "daily_limit_reached" and not "log_volume_limit_reached";
+        }
+
+        return status is 408 or 502 or 503 or 504 || (policy == RetryPolicy.IdempotentWrite && status >= 500 && status <= 599);
+    }
+
+    /// <summary>Full jitter: a wait drawn from [0, min(cap, base × 2^(attempt−1))).</summary>
+    internal TimeSpan Jitter(int attempt)
+    {
+        var retry = HouseData.Retry;
+        var ceiling = Math.Min(retry.BackoffCap.TotalMilliseconds, retry.BackoffBase.TotalMilliseconds * Math.Pow(2, attempt - 1));
+        return TimeSpan.FromMilliseconds(ceiling * RandomFraction());
+    }
+
+    private static double NextFraction()
+    {
+        lock (SharedRandom)
+        {
+            return SharedRandom.NextDouble();
+        }
+    }
+
+    /// <summary>A wait on the client's clock (D6), cancelled by the caller's token, whose cancellation surfaces unchanged.</summary>
+    private Task DelayAsync(TimeSpan wait, CancellationToken cancellationToken)
+    {
+#if NET
+        return Task.Delay(wait, _core.Time, cancellationToken);
+#else
+        return _core.Time.Delay(wait, cancellationToken);
+#endif
     }
 
     /// <summary>One attempt: a fresh message (a sent one cannot be sent again) holding the same bytes and key.</summary>

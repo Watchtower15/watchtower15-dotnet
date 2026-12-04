@@ -18,7 +18,8 @@ public class Response
     /// <param name="value">The data.</param>
     /// <param name="info">The answer's facts; a 200 with no header when null.</param>
     /// <returns>The answer.</returns>
-    public static Response<T> FromValue<T>(T value, ResponseInfo? info = null) => throw new NotImplementedException();
+    public static Response<T> FromValue<T>(T value, ResponseInfo? info = null)
+        => new(value, info ?? new ResponseInfo(200, new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase), null, string.Empty, false, null, ReadOnlyMemory<byte>.Empty));
 }
 
 /// <summary>An answer's data, converting to it, with the answer's facts in <see cref="Response.Info"/>.</summary>
