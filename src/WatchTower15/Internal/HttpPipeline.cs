@@ -75,6 +75,15 @@ internal sealed class HttpPipeline
 
     private static readonly Random SharedRandom = new();
 
+    /// <summary>
+    /// Whether a request with no body is sent with an empty one: everywhere but .NET Framework. .NET's <c>SocketsHttpHandler</c> sends a request that
+    /// has no content again, on a new connection, when its connection closes before any answer (its own retry on a connection failure), which the
+    /// SDK never sees: a read would be sent past <c>MaxRetries</c> 0 and a cut connection never surface (PHP's <c>CurlTransportTest</c> H3; conformance
+    /// ERR-14). Content of length 0 turns that retry off, so each attempt is the SDK's own, counted by its retry policy (D11); the request carries
+    /// <c>Content-Length: 0</c>. .NET Framework's handler refuses a body on a GET and never retries so.
+    /// </summary>
+    private static readonly bool EmptyBodyHoldsRetries = !System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription.StartsWith(".NET Framework", StringComparison.Ordinal);
+
     private readonly ClientCore _core;
     private readonly HttpTransport _transport;
     private readonly ILogger _logger;
@@ -270,6 +279,10 @@ internal sealed class HttpPipeline
         {
             message.Content = new ByteArrayContent(request.Body);
             message.Content.Headers.ContentType = new MediaTypeHeaderValue(request.ContentType);
+        }
+        else if (EmptyBodyHoldsRetries)
+        {
+            message.Content = new ByteArrayContent(Array.Empty<byte>());
         }
 
         return message;

@@ -66,6 +66,38 @@ public class TransportTests
     }
 
     [Fact]
+    public async Task C10AConnectionCutBeforeAnAnswerIsOneAttemptSentNeverResentByTheHandler()
+    {
+        // Conformance ERR-14 (PHP's CurlTransportTest H3): SocketsHttpHandler resends a request with no content on a new connection when its
+        // connection closes before any answer; the SDK's empty body turns that off, so MaxRetries 0 is one request and the cut surfaces.
+        var seen = new System.Collections.Concurrent.ConcurrentQueue<ServerRequest>();
+        await using var server = new LocalServer((request, _, _) =>
+        {
+            seen.Enqueue(request);
+            return Task.CompletedTask;
+        });
+        var client = new WatchTower15Client(new WatchTower15ClientOptions { ApiKey = Keys.ApiKey(), ApiUrl = new Uri(server.Url, "/v1"), MaxRetries = 0 });
+        var e = await Assert.ThrowsAsync<ApiConnectionException>(() => client.MeAsync(cancellationToken: Ct));
+        Assert.True(e.WasSent);
+        Assert.Equal(1, server.Requests);
+        var get = Assert.Single(seen);
+        Assert.Equal("GET", get.Method);
+        Assert.Equal("0", get.Headers["Content-Length"]);
+        Assert.Empty(get.Body);
+
+        // With retries the SDK's own policy resends the read: one request per attempt, every one counted.
+        var retrying = new WatchTower15Client(new WatchTower15ClientOptions
+        {
+            ApiKey = Keys.ApiKey(),
+            ApiUrl = new Uri(server.Url, "/v1"),
+            MaxRetries = 1,
+            TimeProvider = new RecordingClock(),
+        });
+        await Assert.ThrowsAsync<ApiConnectionException>(() => retrying.MeAsync(cancellationToken: Ct));
+        Assert.Equal(3, server.Requests);
+    }
+
+    [Fact]
     public async Task C10AClosedPortIsAConnectionFailureNeverSent()
     {
         var port = ClosedPort();

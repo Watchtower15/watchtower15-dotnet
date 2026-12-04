@@ -224,6 +224,30 @@ public class IngestTests
     }
 
     [Fact]
+    public async Task I5TheResultCarriesTheLastChunksAnswerAndAPartialOneTheLastAnswered()
+    {
+        // Conformance META-01 (row 10.2): api.last_response after a push reads the push's own answer, not the call before it.
+        HttpResponseMessage Answer(int n, int status) => RecordingHandler.Json(status,
+            $"{{\"status\":\"success\",\"data\":{{\"accepted\":true,\"points\":1000,\"batch_id\":\"b-{n}\",\"rejected\":{{}}}},\"request_id\":\"req-{n}\"}}",
+            ("X-RateLimit-Limit", "60"), ("X-RateLimit-Remaining", (59 - n).ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        var (client, _, _) = Client((_, n) => Answer(n, n == 2 ? 200 : 202));
+        var result = await client.Ingest.Metrics.PushAsync(Points(2500), cancellationToken: Ct);
+        Assert.NotNull(result.Info);
+        Assert.Equal(200, result.Info.Status);
+        Assert.Equal("req-2", result.Info.RequestId);
+        Assert.Equal("ingest.metrics.push", result.Info.Operation);
+        Assert.Equal(57, result.Info.RateLimit?.Remaining);
+
+        var (failing, _, _) = Client((_, n) => n == 0 ? Answer(n, 202) : Failure(422, "{}"));
+        var e = await Assert.ThrowsAsync<InvalidRequestException>(() => failing.Ingest.Metrics.PushAsync(Points(2500), cancellationToken: Ct));
+        Assert.Equal("req-0", Assert.IsType<IngestResult>(e.PartialResult).Info?.RequestId);
+
+        // An empty push sends nothing, so it has no answer; a result a test builds has none either.
+        Assert.Null((await client.Ingest.Logs.PushAsync(Array.Empty<LogLine>(), cancellationToken: Ct)).Info);
+        Assert.Null(new IngestResult("logs", true, 1, 1, new Dictionary<RejectionReason, long>(), ["b"], ["k"], 1, []).Info);
+    }
+
+    [Fact]
     public async Task I6ListAnswersTheMetricsAndTheLimits()
     {
         var (client, handler, _) = Client((_, _) => RecordingHandler.Json(200,

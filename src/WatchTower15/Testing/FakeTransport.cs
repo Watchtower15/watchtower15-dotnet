@@ -133,6 +133,12 @@ public sealed class FakeTransport : HttpMessageHandler
         }
 
         var raw = request.Content is null ? null : await ReadAsync(request.Content, cancellationToken).ConfigureAwait(false);
+        if (raw is { Length: 0 })
+        {
+            // A request with no body carries an empty one (D4: it keeps the handler from resending it), which is no body here.
+            raw = null;
+        }
+
         var recorded = Record(request, raw);
         var operation = OperationTag.Get(request) ?? OperationOf(request.Method.Method, request.RequestUri!.AbsolutePath);
         Func<HttpResponseMessage>? next = null;

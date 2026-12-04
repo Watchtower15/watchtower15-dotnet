@@ -59,7 +59,7 @@ public sealed class RecordedRequest
     /// <summary>The headers, request and content headers both, a repeated one joined by <c>, </c>; <c>Authorization</c> masked (<c>Bearer wt15ak_…0000</c>).</summary>
     public IReadOnlyDictionary<string, string> Headers { get; }
 
-    /// <summary>The body as UTF-8 text, gunzipped when it was gzipped; null with no body.</summary>
+    /// <summary>The body as UTF-8 text, gunzipped when it was gzipped; null with no body (or an empty one).</summary>
     public string? Body { get; }
 
     /// <summary>The body as JSON; null with no body or one that is not JSON.</summary>

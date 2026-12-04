@@ -181,7 +181,7 @@ internal static class ChunkPusher
                 throw;
             }
 
-            fold.Add(plan, chunk, key, Data(plan.Operation, info));
+            fold.Add(plan, chunk, key, Data(plan.Operation, info), info);
         }
 
         return fold.Result();
@@ -240,6 +240,7 @@ internal static class ChunkPusher
         private bool _accepted;
         private long _count;
         private int _sent;
+        private ResponseInfo? _info;
 
         internal Fold(string kind)
         {
@@ -249,9 +250,10 @@ internal static class ChunkPusher
 
         internal int Chunks { get; private set; }
 
-        internal void Add(PushPlan plan, PushChunk chunk, string key, JsonElement data)
+        internal void Add(PushPlan plan, PushChunk chunk, string key, JsonElement data, ResponseInfo info)
         {
             Chunks++;
+            _info = info;
             _sent += chunk.Count;
             _accepted |= data.TryGetProperty("accepted", out var accepted) && accepted.ValueKind == JsonValueKind.True;
             if (data.TryGetProperty(plan.EnvelopeKey, out var count) && count.ValueKind == JsonValueKind.Number && count.TryGetInt64(out var n))
@@ -280,6 +282,9 @@ internal static class ChunkPusher
         }
 
         internal IngestResult Result()
-            => new(_kind, _accepted, _count, _sent, new Dictionary<RejectionReason, long>(_rejected), _batchIds.ToArray(), _keys.ToArray(), Chunks, _raw.ToArray());
+            => new(_kind, _accepted, _count, _sent, new Dictionary<RejectionReason, long>(_rejected), _batchIds.ToArray(), _keys.ToArray(), Chunks, _raw.ToArray())
+            {
+                Info = _info,
+            };
     }
 }

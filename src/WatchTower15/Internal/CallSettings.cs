@@ -59,12 +59,12 @@ internal sealed class CallSettings
         {
             if (!IsVisibleAscii(key, 255))
             {
-                throw new ClientConfigurationException("The request option `IdempotencyKey` must be 1 to 255 visible ASCII characters.");
+                throw new ClientConfigurationException("The request option `IdempotencyKey` (idempotency_key) must be 1 to 255 visible ASCII characters.");
             }
 
             if (!takesKey)
             {
-                throw new ClientConfigurationException("The request option `IdempotencyKey` is only taken by a write; this call does not send one.");
+                throw new ClientConfigurationException("The request option `IdempotencyKey` (idempotency_key) is only taken by a write; this call does not send one.");
             }
         }
 

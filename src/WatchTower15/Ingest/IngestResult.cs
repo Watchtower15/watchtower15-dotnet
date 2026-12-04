@@ -71,6 +71,12 @@ public sealed class IngestResult
     /// <summary>The points refused, over every reason.</summary>
     public long RejectedTotal => Rejected.Values.Sum();
 
+    /// <summary>
+    /// The last chunk's answer: its status, request id, rate limit and headers (PHP's <c>lastResponse()</c> after a push); null for an empty push,
+    /// which sends nothing, and for a result a test built.
+    /// </summary>
+    public ResponseInfo? Info { get; internal set; }
+
     /// <summary>The result of an empty push: nothing sent, every metric reason at 0.</summary>
     internal static IngestResult Empty(string kind)
         => new(kind, false, 0, 0, NoRejections(kind), Array.Empty<string>(), Array.Empty<string>(), 0, Array.Empty<JsonElement>());

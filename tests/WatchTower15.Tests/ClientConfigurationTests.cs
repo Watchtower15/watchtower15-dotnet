@@ -168,6 +168,12 @@ public class ClientConfigurationTests
         {
             Assert.Contains("only taken by a write", e.Message, StringComparison.Ordinal);
         }
+
+        // Every SDK's refusal names the option by its neutral name too (conformance REQ-05).
+        if (option == "`IdempotencyKey`")
+        {
+            Assert.Contains("(idempotency_key)", e.Message, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
