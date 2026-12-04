@@ -130,14 +130,15 @@ public class TransportTests
     [Fact]
     public async Task C11TheCallersCancellationDuringARequestSurfacesUnchanged()
     {
+        // The caller cancels once the server holds the request (not after a fixed time, which a loaded machine can beat).
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         await using var server = new LocalServer(async (_, stream, ct) =>
         {
+            caller.CancelAfter(TimeSpan.FromMilliseconds(50));
             await Task.Delay(TimeSpan.FromSeconds(3), ct);
             await LocalServer.JsonAsync(stream, 200, "{\"data\":{}}", ct);
         });
         var client = new WatchTower15Client(new WatchTower15ClientOptions { ApiKey = Keys.ApiKey(), ApiUrl = new Uri(server.Url, "/v1") });
-        using var caller = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        caller.CancelAfter(TimeSpan.FromMilliseconds(200));
         var request = new PipelineRequest("public.me.view", ApiKind.V1, HttpMethod.Get, client.Core.ApiUrl + "/me", CredentialKind.ApiKey, RetryPolicy.Read);
         var e = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.Pipeline.SendAsync(request, null, caller.Token));
         Assert.IsNotAssignableFrom<WatchTower15Exception>(e);

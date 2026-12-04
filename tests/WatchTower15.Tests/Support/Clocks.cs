@@ -34,10 +34,14 @@ internal sealed class RecordingClock : FakeTimeProvider
 internal sealed class CapturingLoggerFactory : ILoggerFactory
 {
     private readonly ConcurrentQueue<(string Category, LogLevel Level, string Message)> _records = new();
+    private readonly ConcurrentQueue<(string Category, LogLevel Level, string Message, IReadOnlyDictionary<string, object?> Pairs)> _entries = new();
 
     internal IReadOnlyList<(string Category, LogLevel Level, string Message)> Records => _records.ToArray();
 
-    public ILogger CreateLogger(string categoryName) => new Logger(categoryName, _records);
+    /// <summary>Every record with its state's key-value pairs (empty when the state holds none).</summary>
+    internal IReadOnlyList<(string Category, LogLevel Level, string Message, IReadOnlyDictionary<string, object?> Pairs)> Entries => _entries.ToArray();
+
+    public ILogger CreateLogger(string categoryName) => new Logger(categoryName, _records, _entries);
 
     public void AddProvider(ILoggerProvider provider)
     {
@@ -51,11 +55,14 @@ internal sealed class CapturingLoggerFactory : ILoggerFactory
     {
         private readonly string _category;
         private readonly ConcurrentQueue<(string, LogLevel, string)> _records;
+        private readonly ConcurrentQueue<(string, LogLevel, string, IReadOnlyDictionary<string, object?>)> _entries;
 
-        internal Logger(string category, ConcurrentQueue<(string, LogLevel, string)> records)
+        internal Logger(string category, ConcurrentQueue<(string, LogLevel, string)> records,
+            ConcurrentQueue<(string, LogLevel, string, IReadOnlyDictionary<string, object?>)> entries)
         {
             _category = category;
             _records = records;
+            _entries = entries;
         }
 
         public IDisposable? BeginScope<TState>(TState state)
@@ -64,6 +71,19 @@ internal sealed class CapturingLoggerFactory : ILoggerFactory
         public bool IsEnabled(LogLevel logLevel) => true;
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-            => _records.Enqueue((_category, logLevel, formatter(state, exception)));
+        {
+            var message = formatter(state, exception);
+            _records.Enqueue((_category, logLevel, message));
+            var pairs = new Dictionary<string, object?>(StringComparer.Ordinal);
+            if (state is IEnumerable<KeyValuePair<string, object?>> list)
+            {
+                foreach (var pair in list)
+                {
+                    pairs[pair.Key] = pair.Value;
+                }
+            }
+
+            _entries.Enqueue((_category, logLevel, message, pairs));
+        }
     }
 }

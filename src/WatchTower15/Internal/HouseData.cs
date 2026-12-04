@@ -13,6 +13,8 @@ internal static class HouseData
 
     private static readonly Lazy<AggregatorDefaults> LazyAggregator = new(ReadAggregator);
 
+    private static readonly Lazy<LogsDefaults> LazyLogs = new(ReadLogs);
+
     /// <summary>The client's defaults and bounds (SDK 02 D2).</summary>
     internal static ClientDefaults Client => LazyClient.Value;
 
@@ -24,6 +26,20 @@ internal static class HouseData
 
     /// <summary>The aggregator's defaults, bounds, close grace and run deadline (SDK 03 D2, D3, D10).</summary>
     internal static AggregatorDefaults Aggregator => LazyAggregator.Value;
+
+    /// <summary>The bounds of one log push, so a flush never holds a process (SDK 05 D4).</summary>
+    internal static LogsDefaults Logs => LazyLogs.Value;
+
+    private static LogsDefaults ReadLogs()
+    {
+        using var document = JsonDocument.Parse(House.HouseJson);
+        var logs = document.RootElement.GetProperty("logs");
+        return new LogsDefaults(
+            TimeSpan.FromSeconds(logs.GetProperty("timeout_s").GetDouble()),
+            TimeSpan.FromSeconds(logs.GetProperty("connect_timeout_s").GetDouble()),
+            logs.GetProperty("max_retries").GetInt32(),
+            TimeSpan.FromSeconds(logs.GetProperty("max_retry_wait_s").GetDouble()));
+    }
 
     private static AggregatorDefaults ReadAggregator()
     {
@@ -182,5 +198,28 @@ internal static class HouseData
         internal int MaxRequestsMax { get; }
 
         internal TimeSpan Timeout { get; }
+    }
+
+    /// <summary>
+    /// A log push's attempt timeout, retries and longest retry wait. <see cref="ConnectTimeout"/> is the house's, read for completeness: .NET's connect
+    /// bound is the client's pooled handler's, not a call's (D4), so a push takes the client's.
+    /// </summary>
+    internal sealed class LogsDefaults
+    {
+        internal LogsDefaults(TimeSpan timeout, TimeSpan connectTimeout, int maxRetries, TimeSpan maxRetryWait)
+        {
+            Timeout = timeout;
+            ConnectTimeout = connectTimeout;
+            MaxRetries = maxRetries;
+            MaxRetryWait = maxRetryWait;
+        }
+
+        internal TimeSpan Timeout { get; }
+
+        internal TimeSpan ConnectTimeout { get; }
+
+        internal int MaxRetries { get; }
+
+        internal TimeSpan MaxRetryWait { get; }
     }
 }
