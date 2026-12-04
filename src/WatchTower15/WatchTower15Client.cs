@@ -28,13 +28,15 @@ public partial class WatchTower15Client
             throw new ArgumentNullException(nameof(options));
         }
 
-        throw new NotImplementedException();
+        Core = new ClientCore(options);
+        Runner = new OperationRunner();
     }
 
     /// <summary>For mocking: a substitute answers its own members.</summary>
     protected WatchTower15Client()
     {
         Runner = null!;
+        Core = null!;
     }
 
     /// <summary>The hand-written half of the seam (D24): every generated method calls it.</summary>
@@ -43,5 +45,10 @@ public partial class WatchTower15Client
     /// <summary>A client from the five <c>WT15_*</c> variables (an empty one is not given), then <paramref name="configure"/>, which wins.</summary>
     /// <param name="configure">Changes the options read from the environment.</param>
     /// <returns>The client.</returns>
-    public static WatchTower15Client FromEnvironment(Action<WatchTower15ClientOptions>? configure = null) => throw new NotImplementedException();
+    public static WatchTower15Client FromEnvironment(Action<WatchTower15ClientOptions>? configure = null)
+    {
+        var options = EnvironmentOptions.Read();
+        configure?.Invoke(options);
+        return new WatchTower15Client(options);
+    }
 }

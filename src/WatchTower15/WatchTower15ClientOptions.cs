@@ -1,4 +1,6 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
+using WatchTower15.Internal;
 
 namespace WatchTower15;
 
@@ -47,5 +49,27 @@ public sealed class WatchTower15ClientOptions
 
     /// <summary>The options with every credential masked.</summary>
     /// <returns>A description that never holds a credential.</returns>
-    public override string ToString() => throw new NotImplementedException();
+    public override string ToString() => string.Format(
+        CultureInfo.InvariantCulture,
+        "WatchTower15ClientOptions {{ ApiKey = {0}, MetricsToken = {1}, LogsToken = {2}, ApiUrl = {3}, IngestUrl = {4}, Timeout = {5} s, ConnectTimeout = {6} s, MaxRetries = {7}, AppInfo = {8}, MetricsTokenProvider = {9}, Transport = {10} }}",
+        Masked(ApiKey),
+        Masked(MetricsToken),
+        Masked(LogsToken),
+        UrlText(ApiUrl),
+        UrlText(IngestUrl),
+        Timeout.TotalSeconds,
+        ConnectTimeout.TotalSeconds,
+        MaxRetries,
+        AppInfo ?? "(none)",
+        MetricsTokenProvider is null ? "(none)" : "set",
+        Transport?.GetType().Name ?? "(default)");
+
+    // A URL with user-info is never printed: what it carries may be a password.
+    private static string UrlText(Uri? url) => url is null ? "(default)" : url.IsAbsoluteUri && url.UserInfo.Length > 0 ? "(a URL with user-info)" : url.OriginalString;
+
+    private static string Masked(string? value)
+    {
+        var trimmed = value?.Trim(Credentials.Whitespace);
+        return string.IsNullOrEmpty(trimmed) ? "(none)" : CredentialFormat.Mask(trimmed!);
+    }
 }
