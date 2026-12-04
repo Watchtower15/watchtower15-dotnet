@@ -47,6 +47,20 @@ public class ClientConfigurationTests
         Assert.Empty(handler.Requests);
     }
 
+    [Fact]
+    public async Task C1ThePublicMetricCallsNameTheMissingMetricsTokenAndSendNothing()
+    {
+        using var handler = new RecordingHandler((_, _) => RecordingHandler.Json(200, "{\"status\":\"success\",\"data\":{}}"));
+        var client = new WatchTower15Client(new WatchTower15ClientOptions { ApiKey = Keys.ApiKey(), Transport = handler });
+        var point = new WatchTower15.Ingest.MetricPoint { Metric = "orders.count", MetricType = WatchTower15.Models.MetricType.Count, Value = 1 };
+        var push = await Assert.ThrowsAsync<ClientConfigurationException>(() => client.Ingest.Metrics.PushAsync(new[] { point }, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Contains("`MetricsToken`", push.Message, StringComparison.Ordinal);
+        Assert.Contains("WT15_METRICS_TOKEN", push.Message, StringComparison.Ordinal);
+        var list = await Assert.ThrowsAsync<ClientConfigurationException>(() => client.Ingest.Metrics.ListAsync(cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Contains("WT15_METRICS_TOKEN", list.Message, StringComparison.Ordinal);
+        Assert.Empty(handler.Requests);
+    }
+
     public static TheoryData<string, string?> Urls() => new()
     {
         { "http://127.0.0.1:48009", "http://127.0.0.1:48009" },

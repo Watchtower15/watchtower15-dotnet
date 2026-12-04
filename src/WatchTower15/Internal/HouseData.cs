@@ -9,11 +9,29 @@ internal static class HouseData
 
     private static readonly Lazy<RetryDefaults> LazyRetry = new(ReadRetry);
 
+    private static readonly Lazy<IngestCaps> LazyCaps = new(ReadCaps);
+
     /// <summary>The client's defaults and bounds (SDK 02 D2).</summary>
     internal static ClientDefaults Client => LazyClient.Value;
 
     /// <summary>The retry waits (SDK 02 D10).</summary>
     internal static RetryDefaults Retry => LazyRetry.Value;
+
+    /// <summary>The ingest caps: chunk items and bytes, the text cut, the backfill age (SDK 02 D15, D17, D18).</summary>
+    internal static IngestCaps Caps => LazyCaps.Value;
+
+    private static IngestCaps ReadCaps()
+    {
+        using var document = JsonDocument.Parse(House.HouseJson);
+        var caps = document.RootElement.GetProperty("caps");
+        return new IngestCaps(
+            caps.GetProperty("metrics").GetProperty("max_items").GetInt32(),
+            caps.GetProperty("metrics").GetProperty("max_bytes").GetInt32(),
+            caps.GetProperty("logs").GetProperty("max_items").GetInt32(),
+            caps.GetProperty("logs").GetProperty("max_bytes").GetInt32(),
+            caps.GetProperty("message_bytes").GetInt32(),
+            TimeSpan.FromDays(caps.GetProperty("backfill_age_days").GetDouble()));
+    }
 
     private static RetryDefaults ReadRetry()
     {
@@ -80,5 +98,32 @@ internal static class HouseData
         internal TimeSpan IngestThrottleWait { get; }
 
         internal TimeSpan MaxRetryWait { get; }
+    }
+
+    /// <summary>The caps of one ingest request and of a log line's text, and the age from which a metric point is a backfill.</summary>
+    internal sealed class IngestCaps
+    {
+        internal IngestCaps(int metricsMaxItems, int metricsMaxBytes, int logsMaxItems, int logsMaxBytes, int messageBytes, TimeSpan backfillAge)
+        {
+            MetricsMaxItems = metricsMaxItems;
+            MetricsMaxBytes = metricsMaxBytes;
+            LogsMaxItems = logsMaxItems;
+            LogsMaxBytes = logsMaxBytes;
+            MessageBytes = messageBytes;
+            BackfillAge = backfillAge;
+        }
+
+        internal int MetricsMaxItems { get; }
+
+        internal int MetricsMaxBytes { get; }
+
+        internal int LogsMaxItems { get; }
+
+        internal int LogsMaxBytes { get; }
+
+        /// <summary>Where a log line's <c>message</c> and <c>raw_line</c> are cut, in UTF-8 bytes.</summary>
+        internal int MessageBytes { get; }
+
+        internal TimeSpan BackfillAge { get; }
     }
 }

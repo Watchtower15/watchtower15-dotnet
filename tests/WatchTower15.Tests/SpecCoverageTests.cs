@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using WatchTower15.Ingest;
 using WatchTower15.Internal;
 using Xunit;
 
@@ -9,8 +10,8 @@ namespace WatchTower15.Tests;
 /// <summary>
 /// §3.4's coverage test and §9.3 G11, run when <c>WT15_SDK_SPEC_DIR</c> and <c>WT15_SDK_IR</c> are set (the recipe sets them; skipped in the public
 /// repository, where neither exists). It proves every operation of the pinned spec is a method, its .NET name read from the lock's <c>operations</c>
-/// group and found on the public types; the lock names no operation the spec lacks; the ingest operations map to their publishers; every IR enum is
-/// open and every lock enum an open struct; every <c>tests/fixtures/v1/&lt;operationId&gt;/*.json</c> answer decodes with no field lost; and
+/// group and found on the public types; the lock names no operation the spec lacks; the ingest operations map to their publishers; the hand-written
+/// ingest types hold every property of their IR models by wire name (D16); every IR enum is open and every lock enum an open struct; every <c>tests/fixtures/v1/&lt;operationId&gt;/*.json</c> answer decodes with no field lost; and
 /// <see cref="WatchTower15Client.SpecVersion"/> is the pinned spec's <c>info.version</c>. The check is data in, problems out, so G11 feeds it
 /// broken inputs.
 /// </summary>
@@ -100,6 +101,44 @@ public class SpecCoverageTests
         Assert.Contains("the lock's enum NoSuchEnum is not an open struct of WatchTower15.Models", CoverageProblems(input with { LockEnums = lockEnums }));
     }
 
+    /// <summary>The hand-written ingest types and the IR's ingest models they stand for, held to them property by property, by wire name (D16).</summary>
+    private static readonly (string Model, Type Type)[] IngestTypes =
+    {
+        ("MetricPoint", typeof(MetricPoint)),
+        ("LogLine", typeof(LogLine)),
+        ("MetricSourcesMetricsList", typeof(MetricSourceListing)),
+        ("MetricSourcesMetricsListLimits", typeof(MetricSourceLimits)),
+        ("MetricSourcesMetricsListMetricsItem", typeof(SourceMetric)),
+    };
+
+    /// <summary><see cref="IngestResult"/> folds the chunks' answers, so each property of the IR's answers maps to its property by name.</summary>
+    private static readonly Dictionary<string, string> IngestFold = new(StringComparer.Ordinal)
+    {
+        ["accepted"] = nameof(IngestResult.Accepted),
+        ["batch_id"] = nameof(IngestResult.BatchIds),
+        ["points"] = nameof(IngestResult.Count),
+        ["lines"] = nameof(IngestResult.Count),
+        ["rejected"] = nameof(IngestResult.Rejected),
+    };
+
+    [Fact]
+    public void G11AnIngestPropertyTheHandWrittenTypesLackFails()
+    {
+        var input = Load();
+        var models = input.IngestModels.ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+        models["MetricPoint"] = models["MetricPoint"].Append("brand_new").ToArray();
+        models["LogSourcesIngest"] = models["LogSourcesIngest"].Append("lines_dropped").ToArray();
+        models["MetricSourcesIngestRejected"] = models["MetricSourcesIngestRejected"].Append("brand_new_reason").ToArray();
+        models.Remove("MetricSourcesMetricsListLimits");
+        var problems = CoverageProblems(input with { IngestModels = models });
+        Assert.Equal(
+            "IngestResult has no property for the property lines_dropped of the IR's LogSourcesIngest\n"
+            + "MetricPoint lacks the property brand_new of the IR's MetricPoint\n"
+            + "RejectionReason lacks brand_new_reason of the IR's MetricSourcesIngestRejected\n"
+            + "the IR has no ingest model MetricSourcesMetricsListLimits",
+            string.Join("\n", problems));
+    }
+
     internal sealed record IrOperation(string Id, string Document, bool Paged);
 
     internal sealed record IrEnum(string Name, string Document, bool Open, IReadOnlyList<string> Values);
@@ -113,7 +152,8 @@ public class SpecCoverageTests
         IReadOnlyDictionary<string, string> Publishers,
         string? Fixtures,
         string SpecVersion,
-        string Pinned);
+        string Pinned,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> IngestModels);
 
     /// <summary>The whole check: an empty result means every claim holds.</summary>
     internal static List<string> CoverageProblems(CoverageInput input)
@@ -185,6 +225,8 @@ public class SpecCoverageTests
             }
         }
 
+        problems.AddRange(IngestProblems(input.IngestModels));
+
         if (input.SpecVersion != input.Pinned)
         {
             problems.Add($"SpecVersion {input.SpecVersion} is not the spec's info.version {input.Pinned}");
@@ -192,6 +234,55 @@ public class SpecCoverageTests
 
         problems.Sort(StringComparer.Ordinal);
         return problems;
+    }
+
+    /// <summary>
+    /// The hand-written ingest types against the IR's ingest models, by wire name (<see cref="JsonPropertyNameAttribute"/>), and
+    /// <see cref="IngestResult"/>'s fold and the known <see cref="RejectionReason"/>s against the answers' properties: a property the spec adds fails.
+    /// </summary>
+    private static IEnumerable<string> IngestProblems(IReadOnlyDictionary<string, IReadOnlyList<string>> models)
+    {
+        foreach (var (model, type) in IngestTypes)
+        {
+            if (!models.TryGetValue(model, out var properties))
+            {
+                yield return "the IR has no ingest model " + model;
+                continue;
+            }
+
+            var wire = type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                .Select(p => p.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name)
+                .Where(n => n is not null)
+                .ToHashSet(StringComparer.Ordinal);
+            foreach (var property in properties.Where(p => !wire.Contains(p)))
+            {
+                yield return $"{type.Name} lacks the property {property} of the IR's {model}";
+            }
+        }
+
+        foreach (var model in new[] { "MetricSourcesIngest", "LogSourcesIngest" })
+        {
+            foreach (var property in models.TryGetValue(model, out var properties) ? properties : Array.Empty<string>())
+            {
+                if (!IngestFold.TryGetValue(property, out var name))
+                {
+                    yield return $"IngestResult has no property for the property {property} of the IR's {model}";
+                }
+                else if (typeof(IngestResult).GetProperty(name) is null)
+                {
+                    yield return $"IngestResult lacks the property {name} for the property {property}";
+                }
+            }
+        }
+
+        var reasons = House.RejectionReasons.ToHashSet(StringComparer.Ordinal);
+        foreach (var property in models.TryGetValue("MetricSourcesIngestRejected", out var rejected) ? rejected : Array.Empty<string>())
+        {
+            if (!reasons.Contains(property))
+            {
+                yield return $"RejectionReason lacks {property} of the IR's MetricSourcesIngestRejected";
+            }
+        }
     }
 
     /// <summary>A lock name's method: <c>MeAsync</c> on the client, or <c>&lt;Area&gt;.&lt;Method&gt;</c> on the type of the client's area property.</summary>
@@ -381,8 +472,14 @@ public class SpecCoverageTests
         using var spec = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(specDir!, "openapi-v1.json")));
         var pinned = spec.RootElement.GetProperty("info").GetProperty("version").GetString()!;
         var table = OperationTable.All.Select(o => o.Id).ToHashSet(StringComparer.Ordinal);
+        var ingestModels = ir.RootElement.GetProperty("models").EnumerateArray()
+            .Where(m => m.GetProperty("document").GetString() == "ingest")
+            .ToDictionary(
+                m => m.GetProperty("name").GetString()!,
+                m => (IReadOnlyList<string>)(m.TryGetProperty("properties", out var properties) ? properties.EnumerateArray().Select(p => p.GetProperty("name").GetString()!).ToArray() : Array.Empty<string>()),
+                StringComparer.Ordinal);
         return new CoverageInput(operations, enums, lockOperations, lockEnums, table, IngestPublishers, Path.Combine(root, "dotnet", "tests", "fixtures", "v1"),
-            WatchTower15Client.SpecVersion, pinned);
+            WatchTower15Client.SpecVersion, pinned, ingestModels);
     }
 
     private static string EnumText(JsonElement value) => value.ValueKind switch

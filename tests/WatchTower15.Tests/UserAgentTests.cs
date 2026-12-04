@@ -127,6 +127,37 @@ public class UserAgentTests
     }
 
     [Fact]
+    public async Task C9ThePublicMetricCallsSendTheUserAgentAcceptAndTheMetricsTokenAsTheBearer()
+    {
+        var keys = (Api: Keys.ApiKey(), Metrics: Keys.Metrics(), Logs: Keys.Logs());
+        using var handler = new RecordingHandler((request, _) => request.Method == HttpMethod.Get
+            ? RecordingHandler.Json(200, "{\"status\":\"success\",\"data\":{\"metrics\":[],\"limits\":{\"max_metrics\":5,\"used\":0}}}")
+            : RecordingHandler.Json(202, "{\"status\":\"success\",\"data\":{\"accepted\":true,\"points\":1}}"));
+        var client = new WatchTower15Client(new WatchTower15ClientOptions
+        {
+            ApiKey = keys.Api,
+            MetricsToken = keys.Metrics,
+            LogsToken = keys.Logs,
+            Transport = handler,
+            IngestUrl = new Uri("https://ingest.example.test"),
+        });
+        await client.Ingest.Metrics.PushAsync(new[] { new WatchTower15.Ingest.MetricPoint { MetricUuid = "m-1", Value = 1 } }, cancellationToken: Ct);
+        await client.Ingest.Metrics.ListAsync(cancellationToken: Ct);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.All(handler.Requests, sent =>
+        {
+            Assert.Equal(client.UserAgent, sent.Header("User-Agent"));
+            Assert.Equal("application/json", sent.Header("Accept"));
+            Assert.Equal("Bearer " + keys.Metrics, sent.Header("Authorization"));
+            Assert.DoesNotContain(keys.Api, string.Join("\n", sent.Headers.Values), StringComparison.Ordinal);
+            Assert.DoesNotContain(keys.Logs, string.Join("\n", sent.Headers.Values), StringComparison.Ordinal);
+            Assert.Equal("/api/metric-sources/ingest", sent.Url.AbsolutePath);
+        });
+        Assert.NotNull(handler.Requests[0].Header("Idempotency-Key"));
+        Assert.Null(handler.Requests[1].Header("Idempotency-Key"));
+    }
+
+    [Fact]
     public async Task C9AMissingCredentialIsRefusedBeforeAnythingIsSent()
     {
         using var handler = new RecordingHandler((_, _) => RecordingHandler.Json(200, "{\"data\":{}}"));
