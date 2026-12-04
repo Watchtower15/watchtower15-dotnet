@@ -1,8 +1,15 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/WatchTower15/WatchTower15.csproj" />
+    <Project Path="src/WatchTower15.Extensions.Hosting/WatchTower15.Extensions.Hosting.csproj" />
+    <Project Path="src/WatchTower15.Serilog/WatchTower15.Serilog.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/WatchTower15.Tests/WatchTower15.Tests.csproj" />
+    <Project Path="tests/WatchTower15.Tests.NetStandard/WatchTower15.Tests.NetStandard.csproj" />
+    <Project Path="tests/WatchTower15.Extensions.Hosting.Tests/WatchTower15.Extensions.Hosting.Tests.csproj" />
+    <Project Path="tests/WatchTower15.Serilog.Tests/WatchTower15.Serilog.Tests.csproj" />
+    <Project Path="tests/WatchTower15.TrimSmoke/WatchTower15.TrimSmoke.csproj" />
+    <Project Path="tests/WatchTower15.IntegrationTests/WatchTower15.IntegrationTests.csproj" />
   </Folder>
 </Solution>

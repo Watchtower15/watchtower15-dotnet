@@ -1,13 +1,40 @@
 <Project>
+  <!-- One version for the three packages (Plan WT15-SDK-00016 D2, A3): BUMP=patch edits this <Version> alone, and SdkInfo.Version is written from it
+       at build time (src/WatchTower15/WatchTower15.csproj), so the two never differ. -->
   <PropertyGroup>
-    <Version>0.0.0</Version>
+    <Version>1.0.0</Version>
     <Authors>WatchTower15</Authors>
     <Company>WatchTower15 Incorporated</Company>
+    <Product>WatchTower15 SDK for .NET</Product>
+    <Copyright>Copyright (c) WatchTower15 Incorporated</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/watchtower15/watchtower15-dotnet</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/watchtower15/watchtower15-dotnet.git</RepositoryUrl>
+    <PackageProjectUrl>https://developer.watchtower15.com/sdks/dotnet/</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/watchtower15/watchtower15-dotnet</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <!-- The build (D3): C# pinned to .NET 10's, warnings as errors, the analyzers of 10.0 pinned (not latest: the 11.0 cell would turn on new rules). -->
+  <PropertyGroup>
+    <LangVersion>14</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>10.0-recommended</AnalysisLevel>
+    <!-- D33: an advisory published after the floors prints a line in tests and fails only the recipe's pack (-p:WarningsAsErrors=NU1901;...). -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+    <!-- The framework the test projects build for; the .NET 11 cells pass -p:TestTargetFramework=net11.0. -->
+    <TestTargetFramework Condition="'$(TestTargetFramework)' == ''">net10.0</TestTargetFramework>
+  </PropertyGroup>
+
+  <!-- Strong-named (D27): the key is committed, public by design; the test assemblies are signed with it too. -->
+  <PropertyGroup>
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>$(MSBuildThisFileDirectory)WatchTower15.snk</AssemblyOriginatorKeyFile>
+    <WatchTower15PublicKey>0024000004800000140100000602000000240000525341310008000001000100234b11bb0f9f73384eb0e97b6da5ca0d70060299475540e2e27fead7b2549200ff2b78c1dba44d6a3c7b11393a19ea8356e1bd08d3a614b1724647b4a9ccf1218fcec736de73da4015c4bc3b433a89482329b8994d959209229d93ca5a93b106546b17e18a1222d17f0ab797245e35c16f0f962dd2a68ea5600f633c3895c75a768a3e3cab45853a8c9aaaea38f2cbba7c6aa734d6eed1116a10432d026fd799f472d3566f4b8c5a8a7bdcdd4dbb65a33dba9e2442a731453c2fb3d26ebaf7a77c51a9082c5594864a1215edee4e5cb5931452d0da823b457f5690e7d62af7055663e0330df7d8a1864fd09ca227026a204575f688c29fb05d446527db1226b7</WatchTower15PublicKey>
   </PropertyGroup>
 </Project>

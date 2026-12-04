@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- D1 (b): the same test sources as tests/WatchTower15.Tests, against the library's netstandard2.0 asset on the .NET 10 runtime. The reference picks
+       that asset with SetTargetFramework, so its netstandard-only packages are named here (NuGet resolves a project reference's packages for the
+       nearest framework, net10.0's, which has them in the box). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <DefineConstants>$(DefineConstants);WT15_NETSTANDARD_ASSET</DefineConstants>
+    <!-- NU1510: those packages are part of net10.0; here they stand for the netstandard2.0 asset's own dependencies. -->
+    <NoWarn>$(NoWarn);NU1510</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../WatchTower15.Tests/**/*.cs" Exclude="../WatchTower15.Tests/bin/**;../WatchTower15.Tests/obj/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="System.Text.Json" />
+    <PackageReference Include="System.Threading.Channels" />
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" />
+    <PackageReference Include="Microsoft.Bcl.TimeProvider" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <ProjectReference Include="../../src/WatchTower15/WatchTower15.csproj" SetTargetFramework="TargetFramework=netstandard2.0" />
+  </ItemGroup>
+</Project>

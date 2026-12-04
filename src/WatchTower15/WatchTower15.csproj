@@ -1,13 +1,52 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
     <PackageId>WatchTower15</PackageId>
-    <Description>The WatchTower15 SDK for .NET</Description>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
-    <IncludeSymbols>true</IncludeSymbols>
-    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <AssemblyName>WatchTower15</AssemblyName>
+    <RootNamespace>WatchTower15</RootNamespace>
+    <Description>The WatchTower15 SDK for .NET: the public REST API, custom-metric and log ingest, a minute aggregator and an ILoggerProvider.</Description>
   </PropertyGroup>
+
+  <!-- D27: trim, AOT and single-file analysers on net10.0, warnings as errors. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
   <ItemGroup>
-    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PackageReference Include="System.Text.Json" />
+    <PackageReference Include="System.Threading.Channels" />
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" />
+    <PackageReference Include="Microsoft.Bcl.TimeProvider" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="WatchTower15.Tests" Key="$(WatchTower15PublicKey)" />
+    <InternalsVisibleTo Include="WatchTower15.Tests.NetStandard" Key="$(WatchTower15PublicKey)" />
+    <InternalsVisibleTo Include="WatchTower15.IntegrationTests" Key="$(WatchTower15PublicKey)" />
+  </ItemGroup>
+
+  <!-- SdkInfo.Version is written from Directory.Build.props' <Version> at build time, so BUMP=patch edits one file and the two cannot differ. -->
+  <Target Name="WriteSdkInfoVersion" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <_SdkInfoVersionFile>$(IntermediateOutputPath)SdkInfo.Version.g.cs</_SdkInfoVersionFile>
+    </PropertyGroup>
+    <ItemGroup>
+      <_SdkInfoVersionLine Include="// &lt;auto-generated/&gt;" />
+      <_SdkInfoVersionLine Include="namespace WatchTower15" />
+      <_SdkInfoVersionLine Include="{" />
+      <_SdkInfoVersionLine Include="    public static partial class SdkInfo" />
+      <_SdkInfoVersionLine Include="    {" />
+      <_SdkInfoVersionLine Include="        /// &lt;summary&gt;The SDK's version, X.Y.Z: Directory.Build.props' Version, written at build time.&lt;/summary&gt;" />
+      <_SdkInfoVersionLine Include="        public const string Version = &quot;$(Version)&quot;%3B" />
+      <_SdkInfoVersionLine Include="    }" />
+      <_SdkInfoVersionLine Include="}" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(_SdkInfoVersionFile)" Lines="@(_SdkInfoVersionLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(_SdkInfoVersionFile)" />
+      <FileWrites Include="$(_SdkInfoVersionFile)" />
+    </ItemGroup>
+  </Target>
 </Project>

@@ -1,8 +1,10 @@
 namespace WatchTower15;
 
 /// <summary>What the package says about itself.</summary>
-public static class SdkInfo
+/// <remarks>
+/// <see cref="Version"/> is written at build time from <c>Directory.Build.props</c>' <c>Version</c> (the one version of the three packages), so it
+/// is never a second hand-kept literal.
+/// </remarks>
+public static partial class SdkInfo
 {
-    /// <summary>The SDK's version: X.Y.Z, the same as Directory.Build.props.</summary>
-    public const string Version = "0.0.0";
 }

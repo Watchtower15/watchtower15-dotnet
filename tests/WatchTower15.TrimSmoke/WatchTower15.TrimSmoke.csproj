@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- D27, P3: published with PublishTrimmed and warnings as errors, then run offline (row 8.4). Empty until then, but building. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/WatchTower15/WatchTower15.csproj" />
+    <ProjectReference Include="../../src/WatchTower15.Extensions.Hosting/WatchTower15.Extensions.Hosting.csproj" />
+  </ItemGroup>
+</Project>

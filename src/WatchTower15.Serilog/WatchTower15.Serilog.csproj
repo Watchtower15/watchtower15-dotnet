@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>WatchTower15.Serilog</PackageId>
+    <AssemblyName>WatchTower15.Serilog</AssemblyName>
+    <RootNamespace>WatchTower15.Serilog</RootNamespace>
+    <Description>A Serilog 4 batched sink for WatchTower15 log ingest: WriteTo.WatchTower15(…), never blocking and never failing the application.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../WatchTower15/WatchTower15.csproj" />
+    <PackageReference Include="Serilog" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="WatchTower15.Serilog.Tests" Key="$(WatchTower15PublicKey)" />
+  </ItemGroup>
+</Project>

@@ -1,9 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- §9.2-§9.4 against the net10.0 asset; tests/WatchTower15.Tests.NetStandard compiles these same sources against the netstandard2.0 asset (D1). -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <RollForward>LatestMajor</RollForward>
     <OutputType>Exe</OutputType>
-    <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
