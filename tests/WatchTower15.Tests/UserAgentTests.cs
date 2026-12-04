@@ -158,6 +158,29 @@ public class UserAgentTests
     }
 
     [Fact]
+    public async Task C9ThePublicLogPushSendsTheUserAgentAcceptAndTheLogsTokenAsTheBearer()
+    {
+        var keys = (Api: Keys.ApiKey(), Metrics: Keys.Metrics(), Logs: Keys.Logs());
+        using var handler = new RecordingHandler((_, _) => RecordingHandler.Json(202, "{\"status\":\"success\",\"data\":{\"accepted\":true,\"lines\":1}}"));
+        var client = new WatchTower15Client(new WatchTower15ClientOptions
+        {
+            ApiKey = keys.Api,
+            MetricsToken = keys.Metrics,
+            LogsToken = keys.Logs,
+            Transport = handler,
+            IngestUrl = new Uri("https://ingest.example.test"),
+        });
+        await client.Ingest.Logs.PushAsync(new[] { new WatchTower15.Ingest.LogLine { Message = "hello" } }, cancellationToken: Ct);
+        var sent = Assert.Single(handler.Requests);
+        Assert.Equal(client.UserAgent, sent.Header("User-Agent"));
+        Assert.Equal("application/json", sent.Header("Accept"));
+        Assert.Equal("Bearer " + keys.Logs, sent.Header("Authorization"));
+        Assert.DoesNotContain(keys.Api, string.Join("\n", sent.Headers.Values), StringComparison.Ordinal);
+        Assert.DoesNotContain(keys.Metrics, string.Join("\n", sent.Headers.Values), StringComparison.Ordinal);
+        Assert.Equal("/api/log-sources/ingest", sent.Url.AbsolutePath);
+    }
+
+    [Fact]
     public async Task C9AMissingCredentialIsRefusedBeforeAnythingIsSent()
     {
         using var handler = new RecordingHandler((_, _) => RecordingHandler.Json(200, "{\"data\":{}}"));

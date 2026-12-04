@@ -10,8 +10,9 @@ namespace WatchTower15.Tests;
 /// <summary>
 /// §3.4's coverage test and §9.3 G11, run when <c>WT15_SDK_SPEC_DIR</c> and <c>WT15_SDK_IR</c> are set (the recipe sets them; skipped in the public
 /// repository, where neither exists). It proves every operation of the pinned spec is a method, its .NET name read from the lock's <c>operations</c>
-/// group and found on the public types; the lock names no operation the spec lacks; the ingest operations map to their publishers; the hand-written
-/// ingest types hold every property of their IR models by wire name (D16); every IR enum is open and every lock enum an open struct; every <c>tests/fixtures/v1/&lt;operationId&gt;/*.json</c> answer decodes with no field lost; and
+/// group and found on the public types; the lock names no operation the spec lacks; the ingest operations map to their publishers, found by
+/// reflection; the hand-written ingest types hold every property of their IR models by wire name (D16); every IR enum is open and every lock enum
+/// an open struct; every <c>tests/fixtures/v1/&lt;operationId&gt;/*.json</c> answer decodes with no field lost; and
 /// <see cref="WatchTower15Client.SpecVersion"/> is the pinned spec's <c>info.version</c>. The check is data in, problems out, so G11 feeds it
 /// broken inputs.
 /// </summary>
@@ -122,6 +123,22 @@ public class SpecCoverageTests
     };
 
     [Fact]
+    public void G11AnIngestOperationWhosePublisherMethodIsMissingFails()
+    {
+        var input = Load();
+        var publishers = new Dictionary<string, string>(input.Publishers, StringComparer.Ordinal)
+        {
+            ["logSources.ingest"] = "Ingest.Logs.SendAsync",
+            ["metricSources.metricsList"] = "Ingest.Gauges.ListAsync",
+        };
+        var problems = CoverageProblems(input with { Publishers = publishers });
+        Assert.Equal(
+            "the ingest operation logSources.ingest has no publisher method Ingest.Logs.SendAsync\n"
+            + "the ingest operation metricSources.metricsList has no publisher method Ingest.Gauges.ListAsync",
+            string.Join("\n", problems));
+    }
+
+    [Fact]
     public void G11AnIngestPropertyTheHandWrittenTypesLackFails()
     {
         var input = Load();
@@ -165,9 +182,13 @@ public class SpecCoverageTests
             inIr.Add(operation.Id);
             if (operation.Document == "ingest")
             {
-                if (!input.Publishers.ContainsKey(operation.Id))
+                if (!input.Publishers.TryGetValue(operation.Id, out var publisher))
                 {
                     problems.Add($"the ingest operation {operation.Id} is not mapped to a publisher");
+                }
+                else if (PublisherMethod(publisher) is null)
+                {
+                    problems.Add($"the ingest operation {operation.Id} has no publisher method {publisher}");
                 }
 
                 continue;
@@ -283,6 +304,21 @@ public class SpecCoverageTests
                 yield return $"RejectionReason lacks {property} of the IR's MetricSourcesIngestRejected";
             }
         }
+    }
+
+    /// <summary>A publisher's method, <c>Ingest.&lt;Group&gt;.&lt;Method&gt;</c>: the client's property, its group's property, a virtual method there.</summary>
+    private static MethodInfo? PublisherMethod(string name)
+    {
+        var parts = name.Split('.');
+        if (parts.Length != 3)
+        {
+            return null;
+        }
+
+        var holder = typeof(WatchTower15Client).GetProperty(parts[0], BindingFlags.Public | BindingFlags.Instance);
+        var group = holder?.PropertyType.GetProperty(parts[1], BindingFlags.Public | BindingFlags.Instance);
+        var method = group?.PropertyType.GetMethod(parts[2], BindingFlags.Public | BindingFlags.Instance);
+        return method is { IsVirtual: true } ? method : null;
     }
 
     /// <summary>A lock name's method: <c>MeAsync</c> on the client, or <c>&lt;Area&gt;.&lt;Method&gt;</c> on the type of the client's area property.</summary>

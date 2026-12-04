@@ -61,6 +61,18 @@ public class ClientConfigurationTests
         Assert.Empty(handler.Requests);
     }
 
+    [Fact]
+    public async Task C1ThePublicLogPushNamesTheMissingLogsTokenAndSendsNothing()
+    {
+        using var handler = new RecordingHandler((_, _) => RecordingHandler.Json(200, "{\"status\":\"success\",\"data\":{}}"));
+        var client = new WatchTower15Client(new WatchTower15ClientOptions { ApiKey = Keys.ApiKey(), MetricsToken = Keys.Metrics(), Transport = handler });
+        var push = await Assert.ThrowsAsync<ClientConfigurationException>(() => client.Ingest.Logs.PushAsync(
+            new[] { new WatchTower15.Ingest.LogLine { Message = "hello" } }, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Contains("`LogsToken`", push.Message, StringComparison.Ordinal);
+        Assert.Contains("WT15_LOGS_TOKEN", push.Message, StringComparison.Ordinal);
+        Assert.Empty(handler.Requests);
+    }
+
     public static TheoryData<string, string?> Urls() => new()
     {
         { "http://127.0.0.1:48009", "http://127.0.0.1:48009" },
