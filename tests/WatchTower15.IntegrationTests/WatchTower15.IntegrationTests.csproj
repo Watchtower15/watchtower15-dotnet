@@ -1,14 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- §3.6's live suite (V1-V15), run only by the recipe's `integration` against the local stack; never packed (row 11.1). -->
+  <!-- §3.6's live suite (V1-V15), run only by the recipe's `integration` against the local stack with the credentials SDK 10's script mints; never
+       packed, and never run by a cell (the recipe runs test projects by name). -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <!-- No test yet: zero tests (exit code 8) is not a failure until its row adds them. -->
-    <TestingPlatformCommandLineArguments>$(TestingPlatformCommandLineArguments) --ignore-exit-code 8</TestingPlatformCommandLineArguments>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio" />
+    <!-- V14: a Generic Host. -->
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
     <ProjectReference Include="../../src/WatchTower15/WatchTower15.csproj" />
     <ProjectReference Include="../../src/WatchTower15.Extensions.Hosting/WatchTower15.Extensions.Hosting.csproj" />
     <ProjectReference Include="../../src/WatchTower15.Serilog/WatchTower15.Serilog.csproj" />

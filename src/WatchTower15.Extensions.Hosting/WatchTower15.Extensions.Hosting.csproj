@@ -22,5 +22,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="WatchTower15.Extensions.Hosting.Tests" Key="$(WatchTower15PublicKey)" />
+    <!-- The live suite's V14 trusts the local stack's CA through the options' internal Transport, as the other cases do through the client's (§3.6). -->
+    <InternalsVisibleTo Include="WatchTower15.IntegrationTests" Key="$(WatchTower15PublicKey)" />
   </ItemGroup>
 </Project>
