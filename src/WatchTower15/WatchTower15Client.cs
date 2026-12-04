@@ -30,7 +30,7 @@ public partial class WatchTower15Client
 
         Core = new ClientCore(options);
         Pipeline = new HttpPipeline(Core);
-        Runner = new OperationRunner();
+        Runner = new OperationRunner(Core, Pipeline);
     }
 
     /// <summary>For mocking: a substitute answers its own members.</summary>
