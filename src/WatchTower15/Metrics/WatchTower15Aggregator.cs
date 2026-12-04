@@ -12,11 +12,11 @@ namespace WatchTower15.Metrics;
 /// <see cref="Increment"/> and <see cref="Gauge"/> take a lock and touch a dictionary: they never block on I/O and never throw; what they refuse is
 /// counted and read by the next <see cref="FlushReport"/>. The task starts at construction (unless <see cref="AggregatorOptions.ManualFlush"/>), so
 /// the heartbeat flows before the first increment, and wakes at second 5 of every minute, through the client's <see cref="TimeProvider"/>, to send
-/// the closed minutes. <see cref="CloseAsync"/> stops it and sends the open minute too. A crash loses what is in memory, up to a minute of counts.
+/// the closed minutes. <see cref="CloseAsync"/> stops it and sends the open minute too; <see cref="DisposeAsync"/> is <see cref="CloseAsync"/>
+/// bounded at 10 seconds, <see cref="Dispose()"/> blocks for at most 5. A crash loses what is in memory, up to a minute of counts.
 /// Serverless (AWS Lambda, Azure Functions): set <see cref="AggregatorOptions.ManualFlush"/> and call <c>FlushAsync(final: true)</c> before
 /// returning. Every member is virtual and the protected constructor serves mocking (D22).
 /// </remarks>
-[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "Plan WT15-SDK-00016 row 6.2 makes the aggregator disposable (DisposeAsync, Dispose).")]
 public partial class WatchTower15Aggregator
 {
     /// <summary>The category of the aggregator's own logs (under <c>WatchTower15</c>, which the SDK's log provider drops: D19).</summary>
@@ -132,6 +132,9 @@ public partial class WatchTower15Aggregator
 
     /// <summary>Whether the loop task runs (enabled, not <see cref="AggregatorOptions.ManualFlush"/>).</summary>
     internal bool Looping { get; }
+
+    /// <summary>This aggregator's instance id, 16 random bytes in hex: part of every frozen key, so two aggregators never share one.</summary>
+    internal string InstanceId => _instance;
 
     /// <summary>
     /// Adds <paramref name="by"/> to the count of <paramref name="key"/> in the current minute. A key that is not 1 to 100 characters of letters,
