@@ -278,8 +278,8 @@ public class RetryTests
     [Fact]
     public void C19ResponseOfTConvertsToItsValueAndFromValueBuildsOneForTests()
     {
-        // A generated model built directly (the model factory's copy of additional properties is row 4.2's).
-        var model = new ServersView { Name = "web-1", Uuid = "s-1" };
+        // A generated model built as a caller's test builds one (D22).
+        var model = WatchTower15ModelFactory.ServersView(name: "web-1", uuid: "s-1");
         ServersView server = Response.FromValue(model);
         Assert.Same(model, server);
         var response = Response.FromValue(model);
