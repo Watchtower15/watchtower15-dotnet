@@ -2,13 +2,17 @@
   <!-- §9.5 F1-F8: a Worker host and a WebApplication (rows 8.1, 8.2). -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <!-- No test yet: zero tests (exit code 8) is not a failure until its row adds them. -->
-    <TestingPlatformCommandLineArguments>$(TestingPlatformCommandLineArguments) --ignore-exit-code 8</TestingPlatformCommandLineArguments>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../WatchTower15.Tests/Support/RecordingHandler.cs" Link="Support/RecordingHandler.cs" />
+    <Compile Include="../WatchTower15.Tests/Support/Keys.cs" Link="Support/Keys.cs" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <ProjectReference Include="../../src/WatchTower15.Extensions.Hosting/WatchTower15.Extensions.Hosting.csproj" />
   </ItemGroup>
 </Project>
