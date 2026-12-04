@@ -1,0 +1,53 @@
+# Publishes the three packages to nuget.org by Trusted Publishing (Plan WT15-SDK-00016 D35): the watchtower15 profile's policy names this file,
+# build.yml, of watchtower15/watchtower15-dotnet, with no environment. No secret: NuGet/login exchanges the run's GitHub OIDC token for a key that
+# lasts one hour. Started by the v<version> tag the release pipeline pushes, or by a dispatch on that tag when the pipeline starts it again.
+name: build
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # The tag's commit with its .git, so SourceLink names the public commit (D27).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: The tag is v<Version>
+        run: |
+          version="$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' Directory.Build.props | head -1)"
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::The ref ${GITHUB_REF_NAME} is not v${version}, Directory.Build.props' <Version>: nothing is published"
+            exit 1
+          fi
+          echo "VERSION=${version}" >> "${GITHUB_ENV}"
+      # NU1901-NU1904 (a known advisory) are errors here; %3B, since a bare ';' splits MSBuild's -p. The folder is PackageOutputPath, absolute:
+      # the 10.0 SDK's -o on a solution beside such a value reaches MSBuild as a second project (MSB1008).
+      - name: Pack
+        run: dotnet pack WatchTower15.slnx -c Release -p:PackageOutputPath="${GITHUB_WORKSPACE}/out" -p:ContinuousIntegrationBuild=true -p:WarningsAsErrors=NU1901%3BNU1902%3BNU1903%3BNU1904
+      # Right before the pushes: the key lasts one hour.
+      - uses: NuGet/login@v1
+        id: login
+        with:
+          user: watchtower15
+      # The core first; each .snupkg beside its .nupkg goes with it; --skip-duplicate lets a second run complete a part-done publish.
+      - name: Push
+        run: |
+          dotnet nuget push "out/WatchTower15.${VERSION}.nupkg" --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+          dotnet nuget push "out/WatchTower15.Extensions.Hosting.${VERSION}.nupkg" --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+          dotnet nuget push "out/WatchTower15.Serilog.${VERSION}.nupkg" --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
