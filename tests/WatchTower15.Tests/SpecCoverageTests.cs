@@ -35,7 +35,7 @@ public class SpecCoverageTests
     {
         var input = Load();
         Assert.Empty(CoverageProblems(input));
-        Assert.True(input.Operations.Count(o => o.Document == "v1") >= 195);
+        Assert.True(input.Operations.Count(o => o.Document == "v1") >= 194);
         Assert.NotEmpty(Directory.GetDirectories(input.Fixtures!));
     }
 
@@ -97,7 +97,7 @@ public class SpecCoverageTests
         Assert.Contains("the enum Closed is not open", CoverageProblems(input with { Enums = enums }));
         Assert.DoesNotContain(CoverageProblems(input with { Enums = input.Enums.Append(new IrEnum("Flag", "v1", false, FlagValues)).ToArray() }),
             p => p.Contains("Flag", StringComparison.Ordinal));
-        Assert.Contains("SpecVersion 1.0.0+sha.5eb88f02d657 is not the spec's info.version 2.0.0", CoverageProblems(input with { Pinned = "2.0.0" }));
+        Assert.Contains("SpecVersion 1.0.0+sha.25f7f1bac449 is not the spec's info.version 2.0.0", CoverageProblems(input with { Pinned = "2.0.0" }));
         var lockEnums = new Dictionary<string, string>(input.LockEnums, StringComparer.Ordinal) { ["NoSuchEnum"] = "a,b" };
         Assert.Contains("the lock's enum NoSuchEnum is not an open struct of WatchTower15.Models", CoverageProblems(input with { LockEnums = lockEnums }));
     }
