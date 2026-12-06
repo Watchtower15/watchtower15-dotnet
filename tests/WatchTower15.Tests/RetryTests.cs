@@ -89,6 +89,35 @@ public class RetryTests
         Assert.Empty(clock.Waits);
     }
 
+    [Theory]
+    [InlineData(0.001, 0.5)]
+    [InlineData(0.0, 0.0)]
+    public async Task C15AJitterUnderAMillisecondIsStillAWaitOnTheClock(double fraction, double expectedMs)
+    {
+        // The regression of 6 Dec 2026 (conformance RET-04 and ING-05, "0 wait(s) recorded, expected 1"): Task.Delay truncated a draw under 1 ms
+        // to 0 and set no timer, so the retry waited on no clock.
+        var (client, handler, clock, _) = Client(Answers(() => Problem(503, "unavailable"), Ok));
+        client.Pipeline.RandomFraction = () => fraction;
+        Assert.Equal(200, (await client.Pipeline.SendAsync(Read(client), null, Ct)).Status);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal(new[] { TimeSpan.FromMilliseconds(expectedMs) }, clock.Waits.ToArray());
+    }
+
+    [Fact]
+    public async Task C15ADelayAsyncSurfacesTheCallersCancellation()
+    {
+        var (client, _, _, _) = Client(Answers(Ok));
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        var e = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.Pipeline.DelayAsync(TimeSpan.FromSeconds(1), cancelled.Token));
+        Assert.Equal(cancelled.Token, e.CancellationToken);
+        using var later = new CancellationTokenSource();
+        var pending = client.Pipeline.DelayAsync(Timeout.InfiniteTimeSpan, later.Token);
+        await later.CancelAsync();
+        var e2 = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+        Assert.Equal(later.Token, e2.CancellationToken);
+    }
+
     [Fact]
     public async Task C15AReadIsRetriedAfterAConnectionFailureUpToMaxRetries()
     {

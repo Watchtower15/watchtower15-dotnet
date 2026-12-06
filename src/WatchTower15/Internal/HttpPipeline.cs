@@ -235,14 +235,35 @@ internal sealed class HttpPipeline
         }
     }
 
-    /// <summary>A wait on the client's clock (D6), cancelled by the caller's token, whose cancellation surfaces unchanged.</summary>
+    /// <summary>
+    /// A wait on the client's clock (D6), cancelled by the caller's token, whose cancellation surfaces unchanged. Every wait, a zero one and one
+    /// under a millisecond included, is one timer of the clock's: <c>Task.Delay</c> truncates a wait to whole milliseconds and asks the clock for
+    /// no timer at 0, so a full-jitter draw under 1 ms (one in 500 at the first retry) waited on no clock and the conformance runner recorded no
+    /// wait (RET-04 and ING-05, "0 wait(s) recorded, expected 1", 6 Dec 2026).
+    /// </summary>
     internal Task DelayAsync(TimeSpan wait, CancellationToken cancellationToken)
     {
-#if NET
-        return Task.Delay(wait, _core.Time, cancellationToken);
-#else
-        return _core.Time.Delay(wait, cancellationToken);
-#endif
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled(cancellationToken);
+        }
+
+        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var timer = _core.Time.CreateTimer(static state => ((TaskCompletionSource<bool>)state!).TrySetResult(true), done,
+            wait == Timeout.InfiniteTimeSpan || wait >= TimeSpan.Zero ? wait : TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+        var registration = cancellationToken.CanBeCanceled
+            ? cancellationToken.Register(static state => { var (source, token) = ((TaskCompletionSource<bool>, CancellationToken))state!; source.TrySetCanceled(token); }, (done, cancellationToken))
+            : default;
+        return Waited(done.Task, timer, registration);
+    }
+
+    private static async Task Waited(Task done, ITimer timer, CancellationTokenRegistration registration)
+    {
+        using (timer)
+        using (registration)
+        {
+            await done.ConfigureAwait(false);
+        }
     }
 
     /// <summary>
