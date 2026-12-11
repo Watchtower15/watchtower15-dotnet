@@ -2,7 +2,7 @@
   <!-- One version for the three packages (Plan WT15-SDK-00016 D2, A3): BUMP=patch edits this <Version> alone, and SdkInfo.Version is written from it
        at build time (src/WatchTower15/WatchTower15.csproj), so the two never differ. -->
   <PropertyGroup>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Authors>WatchTower15</Authors>
     <Company>WatchTower15 Incorporated</Company>
     <Product>WatchTower15 SDK for .NET</Product>
