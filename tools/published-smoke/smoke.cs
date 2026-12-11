@@ -7,7 +7,7 @@
 // stopped; a Serilog logger with the sink closed. Only when WT15_API_KEY is set (the recipe passes the key from an env file by name): a read-only walk
 // of the default API URL, statuses and counts only. The IR is read from the file WT15_SMOKE_IR names and the .NET names from the lock WT15_SMOKE_LOCK
 // names, since the SDK's operation table is internal and the lock is in no package. Nothing here names a private host or path.
-#:package Microsoft.Extensions.Hosting@10.0.15
+#:package Microsoft.Extensions.Hosting@10.0.16
 
 using System.Reflection;
 using System.Text.Json;
