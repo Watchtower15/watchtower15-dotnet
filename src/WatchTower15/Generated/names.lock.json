@@ -125,7 +125,7 @@
     "DatabasesListStatus": "active,awaiting_collector,draft,failing,paused,verifying",
     "DatabasesQueriesSort": "avg_time,calls,errors,impact,no_index,rows_examined,total_time",
     "DatabasesSchemaChangesAction": "altered,created,dropped,renamed",
-    "DatabasesSchemaChangesKind": "extension,materialized_view,partition,policy,routine,sequence,table,trigger,type,view",
+    "DatabasesSchemaChangesKind": "extension,materialized_view,partition,policy,routine,sequence,synonym,table,trigger,type,view",
     "Direction": "asc,desc",
     "DomainType": "apex,subdomain,wildcard",
     "DomainsCheckVerificationStatus": "none",
